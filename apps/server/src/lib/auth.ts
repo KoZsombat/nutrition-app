@@ -11,4 +11,13 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  user: {
+    additionalFields: {
+      nationality: {
+        type: "string",
+        required: false,
+        defaultValue: "United States",
+      },
+    },
+  },
 });
