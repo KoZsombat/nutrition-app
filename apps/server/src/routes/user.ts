@@ -4,7 +4,6 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { user } from "../db/schemas/auth-schema.js";
 import { nutValues } from "../db/schemas/user-schema.js";
-import { requireAuth } from "../middleware/require-auth.js";
 
 export const userRouter = express.Router();
 
@@ -23,15 +22,8 @@ const updateUserSchema = z
     message: "At least one field is required",
   });
 
-userRouter.use(requireAuth);
-
-userRouter.param("id", (_req, res, next, id) => {
-  if (id !== res.locals.auth.user.id) return res.sendStatus(403);
-  return next();
-});
-
-userRouter.get("/:id", async (req, res) => {
-  const { id } = req.params;
+userRouter.get("/", async (req, res) => {
+  const { id } = res.locals.auth.user;
 
   const [result] = await db
     .select()
@@ -44,8 +36,8 @@ userRouter.get("/:id", async (req, res) => {
   return res.status(200).json(result);
 });
 
-userRouter.put("/:id", async (req, res) => {
-  const { id } = req.params;
+userRouter.put("/", async (req, res) => {
+  const { id } = res.locals.auth.user;
 
   const parsed = updateUserSchema.safeParse(req.body);
   if (!parsed.success) {

@@ -14,10 +14,12 @@ services:
       - db
       - mailpit
     environment:
-      DATABASE_URL: ${DATABASE_URL}
+      PORT: ${PORT}
+      FRONTEND_URL: ${FRONTEND_URL}
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
-      SMTP_HOST: ${SMTP_HOST}
+      SMTP_HOST: mailpit
       SMTP_PORT: ${SMTP_PORT}
       SMTP_SECURE: ${SMTP_SECURE}
       SMTP_USER: ${SMTP_USER}
@@ -32,6 +34,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
     volumes:
       - pg-data:/var/lib/postgresql/data
 

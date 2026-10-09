@@ -7,6 +7,7 @@ import {
   boolean,
   timestamp,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm/_relations";
 import { user } from "./auth-schema.js";
@@ -86,7 +87,7 @@ export const waterIntake = pgTable(
     userId: userIdColumn(),
     liters: real("liters").default(0).notNull(),
   },
-  (table) => [index("idx_water_intake_user").on(table.userId)],
+  (table) => [uniqueIndex("uq_water_intake_user").on(table.userId)],
 );
 
 export const creatineIntake = pgTable(
@@ -96,7 +97,7 @@ export const creatineIntake = pgTable(
     userId: userIdColumn(),
     done: boolean("done").default(false).notNull(),
   },
-  (table) => [index("idx_creatine_intake_user").on(table.userId)],
+  (table) => [uniqueIndex("uq_creatine_intake_user").on(table.userId)],
 );
 
 export const eatenHistory = pgTable(

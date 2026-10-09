@@ -26,3 +26,9 @@ export async function requireAuth(
   res.locals.auth = session;
   return next();
 }
+
+// For routes mounted under /:id: users may only access their own data
+export function requireSelf(req: Request, res: Response, next: NextFunction) {
+  if (req.params.id !== res.locals.auth.user.id) return res.sendStatus(403);
+  return next();
+}

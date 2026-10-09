@@ -1,13 +1,14 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { env } from "../config/env.js";
 import { db } from "../db/index.js";
 import * as schema from "../db/schema.js";
 import { sendPasswordResetMail, sendVerificationMail } from "./mailer.js";
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL,
-  secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: ["http://localhost:5173"],
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins: [env.FRONTEND_URL],
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
@@ -30,12 +31,15 @@ export const auth = betterAuth({
       void sendVerificationMail(user, url);
     },
   },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID as string,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
-    },
-  },
+  socialProviders:
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+          },
+        }
+      : {},
   account: {
     accountLinking: {
       enabled: true,
@@ -48,6 +52,14 @@ export const auth = betterAuth({
         after: async (user) => {
           await db
             .insert(schema.nutValues)
+            .values({ userId: user.id })
+            .onConflictDoNothing();
+          await db
+            .insert(schema.waterIntake)
+            .values({ userId: user.id })
+            .onConflictDoNothing();
+          await db
+            .insert(schema.creatineIntake)
             .values({ userId: user.id })
             .onConflictDoNothing();
         },

@@ -1,27 +1,83 @@
-import express, { type Express } from "express";
+import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import { toNodeHandler } from "better-auth/node";
+import { env } from "./config/env.js";
 import { auth } from "./lib/auth.js";
+import { requireAuth, requireSelf } from "./middleware/require-auth.js";
+import { consumedRouter } from "./routes/consumed.js";
+import { foodRouter } from "./routes/food.js";
+import { historyRouter } from "./routes/history.js";
+import { intakeRouter } from "./routes/intake.js";
+import { loadRouter } from "./routes/load.js";
+import { mealRouter } from "./routes/meal.js";
 import { userRouter } from "./routes/user.js";
 
 const app: Express = express();
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: env.FRONTEND_URL,
     credentials: true,
   }),
 );
 
 app.use(helmet());
 
-app.all("/api/auth/*splat", toNodeHandler(auth));
+// Only POSTs (sign-in, sign-up, password reset...); GET get-session runs on every page load
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  skip: (req) => req.method !== "POST",
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
+const apiLimiter = rateLimit({
+  windowMs: 5 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
+app.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.all("/api/auth/*splat", authLimiter, toNodeHandler(auth));
 
 app.use(express.json());
 
-app.use("/user", userRouter);
+app.use(apiLimiter);
 
-app.listen(3000, () => {
-  console.info("Running on port 3000");
+app.use("/user/:id", requireAuth, requireSelf, userRouter);
+app.use("/food/:id", requireAuth, requireSelf, foodRouter);
+app.use("/meal/:id", requireAuth, requireSelf, mealRouter);
+app.use("/consumed/:id", requireAuth, requireSelf, consumedRouter);
+app.use("/history/:id", requireAuth, requireSelf, historyRouter);
+app.use("/intake/:id", requireAuth, requireSelf, intakeRouter);
+app.use("/load/:id", requireAuth, requireSelf, loadRouter);
+
+app.use((_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
+const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  // Client errors raised by middleware, e.g. malformed JSON from express.json()
+  const status = err?.status ?? err?.statusCode;
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    return res.status(status).json({ error: err.message });
+  }
+
+  console.error("Server error:", err);
+  res.status(500).json({ error: "Internal server error" });
+};
+
+app.use(errorHandler);
+
+app.listen(env.PORT, () => {
+  console.info(`Running on port ${env.PORT}`);
 });
