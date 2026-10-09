@@ -5,16 +5,11 @@ type FormFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   name: string;
 };
 
-export default function FormField({ label, name, ...inputProps }: FormFieldProps) {
+export default function FormField({ label, name, className = "", ...inputProps }: FormFieldProps) {
   return (
     <label htmlFor={name} className="block">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
-      <input
-        id={name}
-        name={name}
-        className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 shadow-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-        {...inputProps}
-      />
+      <span className="block mb-2 text-sm font-medium text-ink-2">{label}</span>
+      <input id={name} name={name} className={`field text-sm ${className}`} {...inputProps} />
     </label>
   );
 }

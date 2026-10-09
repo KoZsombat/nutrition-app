@@ -1,0 +1,117 @@
+import { API_URL, signOut } from "./auth";
+import type {
+  Consumed,
+  Food,
+  FoodInput,
+  HistoryEntry,
+  Intake,
+  LoadData,
+  Macros,
+  Meal,
+  MealInput,
+  Profile,
+  ProfileUpdate,
+} from "./types";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+type ErrorBody = {
+  error?: string;
+  errors?: { formErrors?: string[]; fieldErrors?: Record<string, string[]> };
+};
+
+function errorMessage(body: ErrorBody | null, status: number) {
+  if (body?.error) return body.error;
+  if (body?.errors) {
+    const field = Object.entries(body.errors.fieldErrors ?? {})[0];
+    if (field) return `${field[0]}: ${field[1][0]}`;
+    if (body.errors.formErrors?.[0]) return body.errors.formErrors[0];
+  }
+  return `Request failed (${status})`;
+}
+
+async function request<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  const res = await fetch(`${API_URL}/api${path}`, {
+    method,
+    credentials: "include",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (res.status === 401) {
+    await signOut();
+    window.location.href = "/sign-in";
+    throw new ApiError(401, "Session expired");
+  }
+
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, errorMessage(data, res.status));
+
+  return data as T;
+}
+
+// Everything the Today/Log/Library screens need in one call
+export const load = (userId: string) => request<LoadData>(`/load/${userId}`);
+
+// Profile & goals
+export const getProfile = (userId: string) =>
+  request<Profile>(`/user/${userId}`);
+export const updateProfile = (userId: string, data: ProfileUpdate) =>
+  request<Profile>(`/user/${userId}`, "PUT", data);
+
+// Foods
+export const createFood = (userId: string, data: FoodInput) =>
+  request<Food>(`/food/${userId}`, "POST", data);
+export const updateFood = (
+  userId: string,
+  foodId: number,
+  data: Partial<FoodInput>,
+) => request<Food>(`/food/${userId}/${foodId}`, "PUT", data);
+export const deleteFood = (userId: string, foodId: number) =>
+  request<null>(`/food/${userId}/${foodId}`, "DELETE");
+
+// Meals
+export const createMeal = (userId: string, data: MealInput) =>
+  request<Omit<Meal, "foods">>(`/meal/${userId}`, "POST", data);
+export const updateMeal = (
+  userId: string,
+  mealId: number,
+  data: Partial<MealInput>,
+) => request<Omit<Meal, "foods">>(`/meal/${userId}/${mealId}`, "PUT", data);
+export const deleteMeal = (userId: string, mealId: number) =>
+  request<null>(`/meal/${userId}/${mealId}`, "DELETE");
+
+// Today's eaten meals
+export const addConsumed = (userId: string, mealId: number) =>
+  request<Consumed>(`/consumed/${userId}`, "POST", { mealId });
+export const removeConsumed = (userId: string, consumedId: number) =>
+  request<null>(`/consumed/${userId}/${consumedId}`, "DELETE");
+export const clearConsumed = (userId: string) =>
+  request<null>(`/consumed/${userId}`, "DELETE");
+
+// Water & creatine
+export const getIntake = (userId: string) =>
+  request<Intake>(`/intake/${userId}`);
+export const setWater = (userId: string, liters: number) =>
+  request<Intake["water"]>(`/intake/${userId}/water`, "PUT", { liters });
+export const setCreatine = (userId: string, done: boolean) =>
+  request<Intake["creatine"]>(`/intake/${userId}/creatine`, "PUT", { done });
+
+// History
+export const getHistory = (userId: string) =>
+  request<HistoryEntry[]>(`/history/${userId}`);
+export const addHistory = (userId: string, macros: Macros) =>
+  request<HistoryEntry>(`/history/${userId}`, "POST", macros);
+export const clearHistory = (userId: string) =>
+  request<null>(`/history/${userId}`, "DELETE");

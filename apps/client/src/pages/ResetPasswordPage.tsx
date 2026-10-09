@@ -20,7 +20,7 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   const signInLink = (
-    <Link to="/sign-in" className="font-medium text-emerald-600 hover:underline">
+    <Link to="/sign-in" className="font-medium text-leaf-600 hover:underline">
       Back to sign in
     </Link>
   );
@@ -32,7 +32,7 @@ export default function ResetPasswordPage() {
           <FormAlert>This password reset link is invalid or has expired.</FormAlert>
           <Link
             to="/forgot-password"
-            className="block text-center text-sm font-medium text-emerald-600 hover:underline"
+            className="block text-center text-sm font-medium text-leaf-600 hover:underline"
           >
             Request a new link
           </Link>
@@ -74,7 +74,7 @@ export default function ResetPasswordPage() {
           </FormAlert>
           <Link
             to="/sign-in"
-            className="block w-full rounded-lg bg-emerald-600 px-4 py-2 text-center font-medium text-white hover:bg-emerald-700"
+            className="block w-full rounded-lg bg-leaf-500 px-4 py-2 text-center font-medium text-white hover:bg-leaf-600"
           >
             Sign in
           </Link>

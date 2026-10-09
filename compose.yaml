@@ -1,13 +1,19 @@
 services:
   client:
-    build: ./apps/client
+    build:
+      context: ./apps/client
+      target: dev
     ports:
       - "5173:5173"
+    environment:
+      VITE_API_URL: ${VITE_API_URL}
     depends_on:
       - server
 
   server:
-    build: ./apps/server
+    build:
+      context: ./apps/server
+      target: dev
     ports:
       - "3000:3000"
     depends_on:

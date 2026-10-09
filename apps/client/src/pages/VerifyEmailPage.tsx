@@ -46,20 +46,20 @@ export default function VerifyEmailPage() {
         email ? (
           <>
             We sent a verification link to{" "}
-            <span className="font-medium text-slate-700">{email}</span>.
+            <span className="font-medium text-ink-2">{email}</span>.
           </>
         ) : (
           "We sent you a verification link."
         )
       }
       footer={
-        <Link to="/sign-in" className="font-medium text-emerald-600 hover:underline">
+        <Link to="/sign-in" className="font-medium text-leaf-600 hover:underline">
           Back to sign in
         </Link>
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-2">
           Click the link in the email to verify your account. You&apos;ll be signed in
           automatically.
         </p>
@@ -69,7 +69,7 @@ export default function VerifyEmailPage() {
             type="button"
             onClick={handleResend}
             disabled={loading || cooldown > 0}
-            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-lg border border-line bg-surface px-4 py-2 font-medium text-ink-2 transition hover:bg-leaf-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {cooldown > 0 ? `Resend email (${cooldown}s)` : "Resend email"}
           </button>

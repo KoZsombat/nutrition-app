@@ -50,7 +50,7 @@ export default function SignInPage() {
       footer={
         <>
           Don&apos;t have an account?{" "}
-          <Link to="/sign-up" className="font-medium text-emerald-600 hover:underline">
+          <Link to="/sign-up" className="font-medium text-leaf-600 hover:underline">
             Sign up
           </Link>
         </>
@@ -79,7 +79,7 @@ export default function SignInPage() {
           />
           <Link
             to="/forgot-password"
-            className="mt-1 inline-block text-sm text-emerald-600 hover:underline"
+            className="mt-1 inline-block text-sm text-leaf-600 hover:underline"
           >
             Forgot password?
           </Link>

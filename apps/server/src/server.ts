@@ -16,6 +16,10 @@ import { userRouter } from "./routes/user.js";
 
 const app: Express = express();
 
+// Behind one reverse proxy (Caddy) in production: use its X-Forwarded-For
+// so rate limits apply per client instead of to the proxy's IP
+app.set("trust proxy", 1);
+
 app.use(
   cors({
     origin: env.FRONTEND_URL,
@@ -43,7 +47,8 @@ const apiLimiter = rateLimit({
   message: { error: "Too many requests, please try again later" },
 });
 
-app.get("/health", (_req, res) => {
+// Everything lives under /api so the client can be served from the same domain
+app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
@@ -53,13 +58,13 @@ app.use(express.json());
 
 app.use(apiLimiter);
 
-app.use("/user/:id", requireAuth, requireSelf, userRouter);
-app.use("/food/:id", requireAuth, requireSelf, foodRouter);
-app.use("/meal/:id", requireAuth, requireSelf, mealRouter);
-app.use("/consumed/:id", requireAuth, requireSelf, consumedRouter);
-app.use("/history/:id", requireAuth, requireSelf, historyRouter);
-app.use("/intake/:id", requireAuth, requireSelf, intakeRouter);
-app.use("/load/:id", requireAuth, requireSelf, loadRouter);
+app.use("/api/user/:id", requireAuth, requireSelf, userRouter);
+app.use("/api/food/:id", requireAuth, requireSelf, foodRouter);
+app.use("/api/meal/:id", requireAuth, requireSelf, mealRouter);
+app.use("/api/consumed/:id", requireAuth, requireSelf, consumedRouter);
+app.use("/api/history/:id", requireAuth, requireSelf, historyRouter);
+app.use("/api/intake/:id", requireAuth, requireSelf, intakeRouter);
+app.use("/api/load/:id", requireAuth, requireSelf, loadRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });

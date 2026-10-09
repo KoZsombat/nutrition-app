@@ -2,12 +2,43 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import babel from "@rolldown/plugin-babel";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Shares the repo-root .env with the server and docker compose
+  envDir: "../..",
   plugins: [
     react(),
     tailwindcss(),
     babel({ presets: [reactCompilerPreset()] }),
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["leaf.svg"],
+      workbox: {
+        // Let /api navigations (e.g. email verification links) reach the server
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+      manifest: {
+        name: "Nutrition App",
+        short_name: "Nutrition App",
+        description: "Track meals, macros, water and creatine",
+        start_url: "/",
+        display: "standalone",
+        orientation: "portrait",
+        theme_color: "#1fa55c",
+        background_color: "#fbfaf5",
+        icons: [
+          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+    }),
   ],
 });
