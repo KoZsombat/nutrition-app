@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import FoodFields from "../components/FoodFields";
 import FormActions from "../components/FormActions";
 import ModalPage from "../components/ModalPage";
+import OffProductSearch from "../components/OffProductSearch";
 import { errorText, useAsync } from "../hooks/useAsync";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
@@ -87,6 +88,21 @@ function IngredientForm({ userId, food }: { userId: string; food: Food | undefin
   return (
     <ModalPage title={editMode ? "Edit ingredient" : "Add ingredient"} closeTo="/manage" error={formError}>
       <form onSubmit={handleSubmit}>
+        {!editMode && (
+          <div className="mb-6">
+            <OffProductSearch
+              onSelect={(p) =>
+                setForm({
+                  name: (p.brand ? `${p.name} (${p.brand})` : p.name).slice(0, 100),
+                  calories: String(p.calories),
+                  protein: String(p.protein),
+                  carbs: String(p.carbs),
+                  fat: String(p.fat),
+                })
+              }
+            />
+          </div>
+        )}
         <FoodFields value={form} onChange={setForm} />
 
         {!editMode && (

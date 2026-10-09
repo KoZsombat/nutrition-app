@@ -9,6 +9,7 @@ import type {
   Macros,
   Meal,
   MealInput,
+  OffProduct,
   Profile,
   ProfileUpdate,
 } from "./types";
@@ -115,3 +116,9 @@ export const addHistory = (userId: string, macros: Macros) =>
   request<HistoryEntry>(`/history/${userId}`, "POST", macros);
 export const clearHistory = (userId: string) =>
   request<null>(`/history/${userId}`, "DELETE");
+
+// Open Food Facts product search (proxied by the server)
+export const searchOff = (query: string, lang?: string) =>
+  request<OffProduct[]>(
+    `/off/search?${new URLSearchParams({ q: query, ...(lang && { lang }) })}`,
+  );

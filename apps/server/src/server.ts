@@ -12,6 +12,7 @@ import { historyRouter } from "./routes/history.js";
 import { intakeRouter } from "./routes/intake.js";
 import { loadRouter } from "./routes/load.js";
 import { mealRouter } from "./routes/meal.js";
+import { offRouter } from "./routes/off.js";
 import { userRouter } from "./routes/user.js";
 
 const app: Express = express();
@@ -65,6 +66,7 @@ app.use("/api/consumed/:id", requireAuth, requireSelf, consumedRouter);
 app.use("/api/history/:id", requireAuth, requireSelf, historyRouter);
 app.use("/api/intake/:id", requireAuth, requireSelf, intakeRouter);
 app.use("/api/load/:id", requireAuth, requireSelf, loadRouter);
+app.use("/api/off", requireAuth, offRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });

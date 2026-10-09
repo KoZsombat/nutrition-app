@@ -77,3 +77,10 @@ export type MealInput = {
   isOneTime?: boolean;
   foods: MealFood[];
 };
+
+// Open Food Facts search result, macros per 100 g
+export type OffProduct = Macros & {
+  code: string;
+  name: string;
+  brand: string | null;
+};
