@@ -1,7 +1,8 @@
 # Production: docker compose -f compose.prod.yaml up -d --build
 # Uses the .env next to this file (see .env.prod.example).
-# Caddy (web) is the only public service: it serves the PWA, proxies /api
-# to the server and gets HTTPS certificates for DOMAIN automatically.
+# Public traffic arrives through the Cloudflare Tunnel (tunnel service), which
+# handles HTTPS and forwards to Caddy (web). Caddy serves the PWA and proxies
+# /api to the server. No ports are published on the host.
 
 services:
   web:
@@ -9,13 +10,9 @@ services:
       context: ./apps/client
       target: prod
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
     environment:
-      # Defaults to DOMAIN (automatic HTTPS); set SITE_ADDRESS=:80 when using the tunnel
-      SITE_ADDRESS: ${SITE_ADDRESS:-${DOMAIN}}
+      # Plain HTTP inside the Docker network; Cloudflare terminates TLS
+      SITE_ADDRESS: ":80"
     volumes:
       - caddy-data:/data
       - caddy-config:/config
@@ -60,11 +57,9 @@ services:
       timeout: 5s
       retries: 10
 
-  # Optional, for when ports 80/443 can't be forwarded (e.g. CGNAT):
-  # docker compose -f compose.prod.yaml --profile tunnel up -d
+  # Connects out to Cloudflare; the public hostname points at http://web:80
   tunnel:
     image: cloudflare/cloudflared:latest
-    profiles: [tunnel]
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:
