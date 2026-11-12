@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { errorText } from "../hooks/useAsync";
 import * as api from "../lib/api";
 import type { OffProduct } from "../lib/types";
+import BarcodeScanner from "./BarcodeScanner";
 
 type OffProductSearchProps = {
   onSelect: (product: OffProduct) => void;
@@ -15,12 +16,13 @@ type SearchState =
 
 const lang = navigator.language.slice(0, 2).toLowerCase();
 
-// Searches Open Food Facts as you type and lets you pick a product
-// to prefill the ingredient's name and per-100 g macros
+// Searches Open Food Facts as you type or scans a barcode, letting you pick a
+// product to prefill the ingredient's name and per-100 g macros
 export default function OffProductSearch({ onSelect }: OffProductSearchProps) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchState>({ status: "idle" });
   const [selected, setSelected] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
     const q = query.trim();
@@ -54,58 +56,89 @@ export default function OffProductSearch({ onSelect }: OffProductSearchProps) {
 
   return (
     <div className="rounded-2xl border border-line bg-cream p-4 sm:p-5">
-      <label htmlFor="off-search" className="block mb-2 text-sm font-medium text-ink-2">
-        Search food database
-      </label>
-      <input
-        id="off-search"
-        type="search"
-        placeholder="e.g. greek yogurt, oat flakes"
-        autoComplete="off"
-        className="field bg-surface text-sm"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-ink-2">Search food database</span>
+        <button
+          type="button"
+          onClick={() => setScannerOpen((open) => !open)}
+          className="rounded-full border border-leaf-200 bg-surface px-3 py-1.5 text-xs font-semibold text-leaf-700 transition-colors hover:bg-leaf-50 cursor-pointer"
+        >
+          {scannerOpen ? "Close scanner" : "Scan barcode"}
+        </button>
+      </div>
 
-      {state.status === "loading" && (
-        <div className="flex justify-center py-5">
-          <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-line border-t-leaf-500" />
-        </div>
-      )}
+      {scannerOpen ? (
+        <BarcodeScanner
+          onDetected={async (code) => {
+            const product = await api.lookupOff(code);
+            select(product);
+            setQuery("");
+            setScannerOpen(false);
+          }}
+          onClose={() => setScannerOpen(false)}
+        />
+      ) : (
+        <>
+          <label htmlFor="off-search" className="sr-only">
+            Search food database
+          </label>
+          <input
+            id="off-search"
+            type="search"
+            placeholder="e.g. greek yogurt, oat flakes"
+            autoComplete="off"
+            className="field bg-surface text-sm"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
 
-      {state.status === "error" && (
-        <p className="mt-3 text-sm text-danger-fg">{state.error}</p>
-      )}
+          {state.status === "loading" && (
+            <div className="flex justify-center py-5">
+              <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-line border-t-leaf-500" />
+            </div>
+          )}
 
-      {state.status === "done" && state.products.length === 0 && (
-        <p className="py-5 text-center text-sm text-muted">No products with full nutrition data found</p>
-      )}
+          {state.status === "error" && (
+            <p className="mt-3 text-sm text-danger-fg">{state.error}</p>
+          )}
 
-      {state.status === "done" && state.products.length > 0 && (
-        <ul role="listbox" aria-label="Search results" className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
-          {state.products.map((p) => {
-            const isSelected = selected === p.code;
-            return (
-              <li key={p.code} role="option" aria-selected={isSelected}>
-                <button
-                  type="button"
-                  onClick={() => select(p)}
-                  className={`w-full rounded-xl border p-3 text-left transition-colors cursor-pointer ${
-                    isSelected
-                      ? "border-leaf-500 bg-leaf-50"
-                      : "border-line bg-surface hover:border-leaf-300"
-                  }`}
-                >
-                  <p className="truncate text-sm font-medium text-ink">{p.name}</p>
-                  {p.brand && <p className="truncate text-xs text-muted">{p.brand}</p>}
-                  <p className="num mt-1 text-[11px] text-muted">
-                    {p.calories} kcal · P {p.protein} · C {p.carbs} · F {p.fat} / 100g
-                  </p>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          {state.status === "done" && state.products.length === 0 && (
+            <p className="py-5 text-center text-sm text-muted">
+              No products with full nutrition data found
+            </p>
+          )}
+
+          {state.status === "done" && state.products.length > 0 && (
+            <ul
+              role="listbox"
+              aria-label="Search results"
+              className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1"
+            >
+              {state.products.map((p) => {
+                const isSelected = selected === p.code;
+                return (
+                  <li key={p.code} role="option" aria-selected={isSelected}>
+                    <button
+                      type="button"
+                      onClick={() => select(p)}
+                      className={`w-full rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? "border-leaf-500 bg-leaf-50"
+                          : "border-line bg-surface hover:border-leaf-300"
+                      }`}
+                    >
+                      <p className="truncate text-sm font-medium text-ink">{p.name}</p>
+                      {p.brand && <p className="truncate text-xs text-muted">{p.brand}</p>}
+                      <p className="num mt-1 text-[11px] text-muted">
+                        {p.calories} kcal · P {p.protein} · C {p.carbs} · F {p.fat} / 100g
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
 
       <p className="mt-3 text-[11px] text-muted">

@@ -122,3 +122,11 @@ export const searchOff = (query: string, lang?: string) =>
   request<OffProduct[]>(
     `/off/search?${new URLSearchParams({ q: query, ...(lang && { lang }) })}`,
   );
+
+// Single product lookup by scanned barcode
+export const lookupOff = (code: string) =>
+  request<OffProduct>(`/off/product/${encodeURIComponent(code)}`);
+
+// Non-secret server settings, e.g. whether Google sign-in is configured
+export const getConfig = () =>
+  request<{ googleEnabled: boolean }>("/config");

@@ -8,9 +8,12 @@ import { env } from "../config/env.js";
 export const offRouter = express.Router();
 
 const SEARCH_URL = "https://search.openfoodfacts.org/search";
+const PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product";
 const USER_AGENT = `NutritionApp/1.0 (${env.FRONTEND_URL})`;
 const CACHE_TTL = 60 * 60 * 1000;
+const PRODUCT_CACHE_TTL = 24 * 60 * 60 * 1000;
 const CACHE_MAX = 500;
+const PRODUCT_CACHE_MAX = 1000;
 
 const searchSchema = z.object({
   q: z.string().trim().min(2).max(100),
@@ -19,6 +22,9 @@ const searchSchema = z.object({
     .regex(/^[a-z]{2}$/)
     .optional(),
 });
+
+// EAN-8, UPC-A/E, EAN-13 and ITF-14 all fit in 8-14 digits
+const codeSchema = z.string().regex(/^\d{8,14}$/);
 
 type OffHit = {
   code?: string;
@@ -38,6 +44,7 @@ export type OffProduct = {
 };
 
 const cache = new Map<string, { at: number; products: OffProduct[] }>();
+const productCache = new Map<string, { at: number; product: OffProduct }>();
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
@@ -107,4 +114,63 @@ offRouter.get("/search", async (req, res) => {
   cache.set(key, { at: Date.now(), products });
 
   return res.status(200).json(products);
+});
+
+// Looks a single product up by the barcode scanned in the client.
+// The v2 product endpoint has stricter rate limits than search, so cache
+// results longer; products' nutrition data rarely changes.
+offRouter.get("/product/:code", async (req, res) => {
+  const parsed = codeSchema.safeParse(req.params.code);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Barcode must be 8 to 14 digits" });
+  }
+
+  const code = parsed.data;
+  const hit = productCache.get(code);
+  if (hit && Date.now() - hit.at < PRODUCT_CACHE_TTL) {
+    return res.status(200).json(hit.product);
+  }
+
+  const url = new URL(`${PRODUCT_URL}/${code}.json`);
+  url.searchParams.set("fields", "code,product_name,brands,nutriments,status");
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return res.status(502).json({ error: "Open Food Facts is not responding" });
+  }
+
+  if (response.status === 404) {
+    return res.status(404).json({ error: "No product found for this barcode" });
+  }
+  if (!response.ok) {
+    return res.status(502).json({ error: `Open Food Facts lookup failed (${response.status})` });
+  }
+
+  const body = (await response.json().catch(() => null)) as {
+    status?: number;
+    product?: OffHit;
+  } | null;
+
+  if (body?.status !== 1 || !body.product) {
+    return res.status(404).json({ error: "No product found for this barcode" });
+  }
+
+  const product = toProduct(body.product);
+  if (!product) {
+    return res
+      .status(404)
+      .json({ error: "Product found, but its nutrition data is incomplete" });
+  }
+
+  if (productCache.size >= PRODUCT_CACHE_MAX) {
+    productCache.delete(productCache.keys().next().value!);
+  }
+  productCache.set(code, { at: Date.now(), product });
+
+  return res.status(200).json(product);
 });

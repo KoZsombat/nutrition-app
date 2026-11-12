@@ -34,6 +34,13 @@ consumedRouter.post("/", async (req, res) => {
 
   const { mealId } = parsed.data;
 
+  const [owned] = await db
+    .select({ id: meal.id })
+    .from(meal)
+    .where(and(eq(meal.userId, id), eq(meal.id, mealId)));
+
+  if (!owned) return res.status(404).json({ error: "Meal not found" });
+
   const [created] = await db
     .insert(eatenMeal)
     .values({ userId: id, mealId })

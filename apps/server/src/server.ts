@@ -53,6 +53,13 @@ app.get("/api/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
+// Non-secret settings the client needs before sign-in
+app.get("/api/config", (_req, res) => {
+  res.status(200).json({
+    googleEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+  });
+});
+
 app.all("/api/auth/*splat", authLimiter, toNodeHandler(auth));
 
 app.use(express.json());

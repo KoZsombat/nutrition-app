@@ -1,9 +1,9 @@
 import express from "express";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { idSchema } from "../lib/validation.js";
-import { meal, mealFood } from "../db/schemas/nutrition-schema.js";
+import { food, meal, mealFood } from "../db/schemas/nutrition-schema.js";
 
 export const mealRouter = express.Router();
 
@@ -19,6 +19,17 @@ const createMealSchema = z.strictObject({
 });
 
 const updateMealSchema = createMealSchema.partial();
+
+// Every referenced ingredient must exist and belong to the same user, so a
+// meal can never be linked to someone else's food row
+async function ownsAllFoods(userId: string, foods: { foodId: number }[]) {
+  const ids = [...new Set(foods.map((f) => f.foodId))];
+  const owned = await db
+    .select({ id: food.id })
+    .from(food)
+    .where(and(eq(food.userId, userId), inArray(food.id, ids)));
+  return owned.length === ids.length;
+}
 
 mealRouter.get("/", async (req, res) => {
   const { id } = res.locals.auth.user;
@@ -41,6 +52,10 @@ mealRouter.post("/", async (req, res) => {
   }
 
   const { foods, ...mealValues } = parsed.data;
+
+  if (!(await ownsAllFoods(id, foods))) {
+    return res.status(400).json({ error: "One or more ingredients were not found" });
+  }
 
   const created = await db.transaction(async (tx) => {
     const [createdMeal] = await tx
@@ -91,6 +106,11 @@ mealRouter.put("/:mealId", async (req, res) => {
   }
 
   const { foods, ...mealValues } = parsed.data;
+
+  if (foods && !(await ownsAllFoods(id, foods))) {
+    return res.status(400).json({ error: "One or more ingredients were not found" });
+  }
+
   const ownedMeal = and(eq(meal.userId, id), eq(meal.id, mealId.data));
 
   const updated = await db.transaction(async (tx) => {

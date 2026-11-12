@@ -1,17 +1,48 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { errorText } from "../hooks/useAsync";
+import * as api from "../lib/api";
 import { CLIENT_URL, signIn } from "../lib/auth";
 
 export default function GoogleButton() {
+  // Hidden entirely when the server has no Google client configured
+  const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getConfig()
+      .then((config) => {
+        if (alive) setEnabled(config.googleEnabled);
+      })
+      .catch(() => {
+        if (alive) setEnabled(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function handleClick() {
+    setError(null);
     setLoading(true);
-    const { error } = await signIn.social({
-      provider: "google",
-      callbackURL: `${CLIENT_URL}/`,
-    });
-    if (error) setLoading(false);
+    try {
+      const { error } = await signIn.social({
+        provider: "google",
+        callbackURL: `${CLIENT_URL}/`,
+      });
+      if (error) {
+        setError(error.message ?? "Could not start Google sign-in.");
+        setLoading(false);
+      }
+    } catch (e) {
+      setError(errorText(e));
+      setLoading(false);
+    }
   }
+
+  if (!enabled) return null;
 
   return (
     <>
@@ -34,6 +65,7 @@ export default function GoogleButton() {
         </svg>
         Continue with Google
       </button>
+      {error && <p className="mt-2 text-sm text-danger-fg">{error}</p>}
     </>
   );
 }
