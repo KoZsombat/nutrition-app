@@ -84,3 +84,39 @@ export type OffProduct = Macros & {
   name: string;
   brand: string | null;
 };
+
+export type RecipeSourceType = "manual" | "link" | "video";
+
+export type Recipe = {
+  id: number;
+  userId: string;
+  title: string;
+  description: string;
+  image: string | null;
+  servings: number | null;
+  ingredients: string[];
+  steps: string[];
+  sourceUrl: string | null;
+  sourceType: RecipeSourceType;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecipeInput = {
+  title: string;
+  description?: string;
+  image?: string | null;
+  servings?: number | null;
+  ingredients?: string[];
+  steps?: string[];
+  sourceUrl?: string | null;
+  sourceType?: RecipeSourceType;
+};
+
+// Unsaved result of importing a link or video
+export type RecipeDraft = Omit<
+  Recipe,
+  "id" | "userId" | "createdAt" | "updatedAt"
+> & {
+  warning: string | null;
+};

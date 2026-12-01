@@ -1,10 +1,11 @@
 import { NavLink } from "react-router-dom";
 import { BiSolidFoodMenu } from "react-icons/bi";
-import { FaHistory, FaHome } from "react-icons/fa";
+import { FaBookOpen, FaHistory, FaHome } from "react-icons/fa";
 
 const items = [
   { to: "/history", label: "History", Icon: FaHistory },
   { to: "/home", label: "Home", Icon: FaHome },
+  { to: "/recipes", label: "Recipes", Icon: FaBookOpen },
   { to: "/manage", label: "Manage", Icon: BiSolidFoodMenu },
 ];
 

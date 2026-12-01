@@ -13,6 +13,7 @@ import { intakeRouter } from "./routes/intake.js";
 import { loadRouter } from "./routes/load.js";
 import { mealRouter } from "./routes/meal.js";
 import { offRouter } from "./routes/off.js";
+import { recipeRouter } from "./routes/recipe.js";
 import { userRouter } from "./routes/user.js";
 
 const app: Express = express();
@@ -62,7 +63,8 @@ app.get("/api/config", (_req, res) => {
 
 app.all("/api/auth/*splat", authLimiter, toNodeHandler(auth));
 
-app.use(express.json());
+// Recipe images are uploaded as resized data URLs, so allow a few MB
+app.use(express.json({ limit: "5mb" }));
 
 app.use(apiLimiter);
 
@@ -73,6 +75,7 @@ app.use("/api/consumed/:id", requireAuth, requireSelf, consumedRouter);
 app.use("/api/history/:id", requireAuth, requireSelf, historyRouter);
 app.use("/api/intake/:id", requireAuth, requireSelf, intakeRouter);
 app.use("/api/load/:id", requireAuth, requireSelf, loadRouter);
+app.use("/api/recipe/:id", requireAuth, requireSelf, recipeRouter);
 app.use("/api/off", requireAuth, offRouter);
 
 app.use((_req, res) => {

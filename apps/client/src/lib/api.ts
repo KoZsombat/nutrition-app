@@ -12,6 +12,9 @@ import type {
   OffProduct,
   Profile,
   ProfileUpdate,
+  Recipe,
+  RecipeDraft,
+  RecipeInput,
 } from "./types";
 
 export class ApiError extends Error {
@@ -92,6 +95,25 @@ export const updateMeal = (
 ) => request<Omit<Meal, "foods">>(`/meal/${userId}/${mealId}`, "PUT", data);
 export const deleteMeal = (userId: string, mealId: number) =>
   request<null>(`/meal/${userId}/${mealId}`, "DELETE");
+
+// Recipes
+export const listRecipes = (userId: string) =>
+  request<Recipe[]>(`/recipe/${userId}`);
+export const getRecipe = (userId: string, recipeId: number) =>
+  request<Recipe>(`/recipe/${userId}/${recipeId}`);
+export const createRecipe = (userId: string, data: RecipeInput) =>
+  request<Recipe>(`/recipe/${userId}`, "POST", data);
+export const updateRecipe = (
+  userId: string,
+  recipeId: number,
+  data: Partial<RecipeInput>,
+) => request<Recipe>(`/recipe/${userId}/${recipeId}`, "PUT", data);
+export const deleteRecipe = (userId: string, recipeId: number) =>
+  request<null>(`/recipe/${userId}/${recipeId}`, "DELETE");
+
+// Turns a recipe page or cooking video into an unsaved, editable draft
+export const importRecipe = (userId: string, url: string) =>
+  request<RecipeDraft>(`/recipe/${userId}/import`, "POST", { url });
 
 // Today's eaten meals
 export const addConsumed = (userId: string, mealId: number) =>

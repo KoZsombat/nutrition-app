@@ -8,6 +8,7 @@ import {
   timestamp,
   index,
   uniqueIndex,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm/_relations";
 import { user } from "./auth-schema.js";
@@ -61,6 +62,31 @@ export const mealFood = pgTable(
     index("idx_meal_food_meal").on(table.mealId),
     index("idx_meal_food_food").on(table.foodId),
   ],
+);
+
+// Saved recipes, optionally imported from a web page or video
+
+export const recipe = pgTable(
+  "recipe",
+  {
+    id: serial("id").primaryKey(),
+    userId: userIdColumn(),
+    title: text("title").notNull(),
+    description: text("description").default("").notNull(),
+    // Either a remote image URL or a data: URL uploaded from the client
+    image: text("image"),
+    servings: integer("servings"),
+    ingredients: jsonb("ingredients").$type<string[]>().default([]).notNull(),
+    steps: jsonb("steps").$type<string[]>().default([]).notNull(),
+    sourceUrl: text("source_url"),
+    sourceType: text("source_type").default("manual").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [index("idx_recipe_user").on(table.userId)],
 );
 
 // Daily tracking
@@ -137,6 +163,10 @@ export const mealFoodRelations = relations(mealFood, ({ one }) => ({
 export const eatenMealRelations = relations(eatenMeal, ({ one }) => ({
   user: one(user, { fields: [eatenMeal.userId], references: [user.id] }),
   meal: one(meal, { fields: [eatenMeal.mealId], references: [meal.id] }),
+}));
+
+export const recipeRelations = relations(recipe, ({ one }) => ({
+  user: one(user, { fields: [recipe.userId], references: [user.id] }),
 }));
 
 export const waterIntakeRelations = relations(waterIntake, ({ one }) => ({

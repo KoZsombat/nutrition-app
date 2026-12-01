@@ -11,6 +11,7 @@ A full-stack nutrition tracker for logging meals, hitting your macro and water g
 - Tracks calories, protein, carbs and fat against targets you set yourself
 - Logs water and, if you turn it on, creatine, with a daily streak to keep you honest
 - Saves reusable ingredients and meals, and lets you log one-off meals that don't clutter your library
+- Keeps a recipe book with photos, ingredients and steps, and imports recipes from a web page or cooking video into the same editable form
 - Signs you in with email and password (with email verification) or Google
 - Runs as an installable PWA with light and dark themes
 

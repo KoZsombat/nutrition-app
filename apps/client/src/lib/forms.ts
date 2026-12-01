@@ -1,4 +1,4 @@
-import type { FoodInput, MealInput } from "./types";
+import type { FoodInput, MealInput, RecipeInput, RecipeSourceType } from "./types";
 import { parseNumber } from "./utils";
 
 // Form state is kept as strings; these turn it into API payloads
@@ -55,4 +55,57 @@ export function parseMealForm(name: string, grams: GramsByFood): MealInput | str
   if (used.some((f) => f.grams > 100000)) return "That's a lot of grams, check the amounts";
 
   return { name: name.trim(), foods: used };
+}
+
+// Recipe form state is strings/arrays; parseRecipeForm turns it into a payload
+export type RecipeForm = {
+  title: string;
+  description: string;
+  image: string | null;
+  servings: string;
+  ingredients: string[];
+  steps: string[];
+  sourceUrl: string | null;
+  sourceType: RecipeSourceType;
+};
+
+export const emptyRecipeForm: RecipeForm = {
+  title: "",
+  description: "",
+  image: null,
+  servings: "",
+  ingredients: [""],
+  steps: [""],
+  sourceUrl: null,
+  sourceType: "manual",
+};
+
+export function parseRecipeForm(form: RecipeForm): RecipeInput | string {
+  const title = form.title.trim();
+  if (!title) return "Recipe title is required";
+
+  const ingredients = form.ingredients.map((line) => line.trim()).filter(Boolean);
+  const steps = form.steps.map((line) => line.trim()).filter(Boolean);
+  if (ingredients.length === 0) return "Add at least one ingredient";
+  if (steps.length === 0) return "Add at least one step";
+
+  const servings = form.servings.trim() === "" ? null : parseNumber(form.servings);
+  if (servings !== null && (!Number.isInteger(servings) || servings < 1 || servings > 1000)) {
+    return "Servings must be a whole number between 1 and 1000";
+  }
+
+  if (form.image && !/^https?:\/\//i.test(form.image) && !form.image.startsWith("data:image/")) {
+    return "The image link must start with http:// or https://";
+  }
+
+  return {
+    title,
+    description: form.description.trim(),
+    image: form.image,
+    servings,
+    ingredients,
+    steps,
+    sourceUrl: form.sourceUrl,
+    sourceType: form.sourceType,
+  };
 }
