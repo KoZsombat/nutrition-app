@@ -35,12 +35,25 @@ async function getNativeWidgets(): Promise<NativeWidgetsPlugin> {
   return pluginPromise;
 }
 
+function nativeShellMarker(): NativePlatform | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const marker = sessionStorage.getItem("pip:native-shell");
+    return marker === "android" || marker === "ios" ? marker : null;
+  } catch {
+    return null;
+  }
+}
+
 // Which native shell hosts the app right now ("web" for browser and installed PWA).
 export async function nativeWidgetPlatform(): Promise<NativePlatform> {
-  if (typeof window === "undefined" || !window.Capacitor?.isNativePlatform?.()) return "web";
-  const { Capacitor } = await loadCapacitor();
-  const platform = Capacitor.getPlatform();
-  return platform === "android" || platform === "ios" ? platform : "web";
+  if (typeof window === "undefined") return "web";
+  if (window.Capacitor?.isNativePlatform?.()) {
+    const { Capacitor } = await loadCapacitor();
+    const platform = Capacitor.getPlatform();
+    if (platform === "android" || platform === "ios") return platform;
+  }
+  return nativeShellMarker() ?? "web";
 }
 
 // Pushes the current Today snapshot to the native OS widgets (Android

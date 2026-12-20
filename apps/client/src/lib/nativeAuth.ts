@@ -29,9 +29,11 @@ async function ensureListener(): Promise<void> {
   return listenerPromise;
 }
 
+const NATIVE_APP_ENTRY = "/api/native-app";
+
 async function completeSignIn(code: string): Promise<void> {
   await exchangeMobileAuthCode(code);
-  window.location.replace("/");
+  window.location.replace(NATIVE_APP_ENTRY);
 }
 
 async function handleCallback(rawUrl: string): Promise<void> {
