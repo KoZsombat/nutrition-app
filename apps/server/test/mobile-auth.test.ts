@@ -37,6 +37,24 @@ test("mobile auth codes are random, single-use and need a session cookie", () =>
   clearMobileAuthCodes();
 });
 
+test("mobile auth finish renders a return link when there is no browser session", async () => {
+  const server: Server = createApp().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/mobile-auth/finish`);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /Return to Nutrition App/);
+    assert.match(html, /dev\.kozsombat\.nutrition:\/\/auth\?error=not_authenticated/);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});
+
 test("mobile auth exchange rejects an unknown code", async () => {
   const server: Server = createApp().listen(0, "127.0.0.1");
   await once(server, "listening");
