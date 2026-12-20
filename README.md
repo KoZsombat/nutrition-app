@@ -80,11 +80,11 @@ Download the debug APK from the [Android release](https://github.com/KoZsombat/n
 cd apps/client
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 export ANDROID_HOME="$HOME/Library/Android/sdk"
-VITE_API_URL=https://your-api-host npm run android:apk
+npm run android:apk
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK is a debug-signed sideload build, not a Play Store release. On the phone, open the downloaded APK and allow installation from that source. `VITE_API_URL` must point at the deployed API (the WebView origin is `https://localhost`, not the API host). Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
+The APK is a debug-signed sideload build, not a Play Store release. On the phone, open the downloaded APK and allow installation from that source. The Capacitor shell loads the hosted app at `https://nutrition.zsombor.dev` (set in `capacitor.config.ts`), so API calls, auth cookies and `/api/config` stay same-origin with the deployed backend and the web deployment stays the source of truth for app updates. Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
 
 ### iOS status
 
