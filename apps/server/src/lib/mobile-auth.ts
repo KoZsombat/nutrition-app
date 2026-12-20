@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-export const MOBILE_AUTH_CODE_TTL_MS = 2 * 60 * 1000;
+export const MOBILE_AUTH_CODE_TTL_MS = 5 * 60 * 1000;
 
 type MobileAuthEntry = {
   cookie: string;
