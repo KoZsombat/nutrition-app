@@ -9,11 +9,13 @@ A full-stack nutrition tracker for logging meals, hitting your macro and water g
 ## What it does
 
 - Tracks calories, protein, carbs and fat against targets you set yourself
-- Logs water and, if you turn it on, creatine, with a daily streak to keep you honest
+- Logs water and, if you turn it on, creatine, with a daily streak, a rest day and Pip the sprout growing a leaf per saved day
 - Saves reusable ingredients and meals, and lets you log one-off meals that don't clutter your library
 - Keeps a recipe book with photos, ingredients and steps, and imports recipes from a web page or cooking video into the same editable form
 - Signs you in with email and password (with email verification) or Google
-- Runs as an installable PWA with light and dark themes
+- Runs as an installable PWA with Night (dark) and Meadow (light) themes, live in-app widgets for Today, water, streak and the week, and home-screen shortcuts to Add meal, Widgets and History
+- Packages as a Capacitor Android app with real home-screen widgets (Today, Water, Streak, This week): resizable 2×2 / 4×2 tiles in Night or Meadow that update from the app, re-render from the saved snapshot every 30 minutes, reset Today and water on a new day, and open the app when tapped
+- Keeps a local copy in IndexedDB (Dexie): reads render offline, and logging or removing meals, water and creatine queues and syncs when you're back online
 
 When you save a day to history, today's meals, water and creatine reset for the next one.
 
@@ -60,13 +62,31 @@ npm run dev
 
 The frontend runs at `http://localhost:5173`. Verification and password-reset emails land in Mailpit at `http://localhost:8025`.
 
+Client checks: `cd apps/client && npm run lint && npm test && npm run build` (Vitest covers streak/rest-day math, snapshot contract parity and offline outbox replay).
+
 ## Deploying
 
 `compose.prod.yaml` runs the whole stack behind Caddy, which handles HTTPS and serves the app and the API from a single domain. [deploy.md](deploy.md) walks through it step by step, from an empty Proxmox host to the live site.
 
+## Android app and native widgets
+
+The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app. Widgets live in the launcher picker under **Nutrition App**.
+
+```sh
+cd apps/client
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+VITE_API_URL=https://your-api-host npm run android:apk
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`VITE_API_URL` must point at the deployed API (the WebView origin is `https://localhost`, not the API host). Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
+
+iOS is scaffolded (`ios/App`): a Capacitor app (`dev.kozsombat.nutrition`, iOS 17+) plus a `NutritionWidgets` WidgetKit extension (iOS 17+) wired to the same four widgets and the same App Group / JSON snapshot contract as Android, including the day keys used for date rollover and rest-day rendering. The extension and Capacitor plugin sources pass syntax checks, but the Xcode project has not been compiled or run on a simulator here (no Xcode iOS SDK on this machine). `npm run ios:sync` updates web assets; then open `apps/client/ios/App/App.xcodeproj` in Xcode, set the signing team for both targets (the App Group `group.dev.kozsombat.nutrition` must exist in the team's account), build, and add a widget from the iOS home-screen widget gallery. The app's Widgets page shows the same instructions when **Add to Home Screen** is pressed on iPhone.
+
 ## Under the hood
 
-React 19 and TypeScript on the front, with Tailwind CSS 4 and React Router. Express 5 and PostgreSQL on the back, using Drizzle ORM. Auth is handled by Better Auth (cookie sessions, email verification, optional Google OAuth). The build is Vite with `vite-plugin-pwa`.
+React 19 and TypeScript on the front, with Tailwind CSS 4, React Router and Dexie (IndexedDB) for the offline cache and sync queue. Express 5 and PostgreSQL on the back, using Drizzle ORM. Auth is handled by Better Auth (cookie sessions, email verification, optional Google OAuth). The build is Vite with `vite-plugin-pwa`.
 
 If you want to dig in:
 
@@ -76,6 +96,10 @@ If you want to dig in:
 | `apps/server/src/db/schemas` | the database schema |
 | `apps/server/drizzle` | migrations |
 | `apps/client/src/lib/api.ts` | the client's API layer |
+| `apps/client/src/lib/offline.ts` | IndexedDB cache, offline outbox and sync |
+| `apps/client/src/lib/widgetSnapshot.ts` | snapshot shared with the native widgets |
+| `apps/client/android` | Capacitor Android app and four home-screen widgets |
+| `apps/client/src/lib/progress.ts` | streak, rest days, week chart and widget sizes |
 
 ## License
 

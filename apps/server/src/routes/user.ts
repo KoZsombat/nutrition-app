@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { user } from "../db/schemas/auth-schema.js";
 import { nutValues } from "../db/schemas/user-schema.js";
+import { deleteAllUserData } from "../lib/delete-all.js";
 
 export const userRouter = express.Router();
 
@@ -34,6 +35,14 @@ userRouter.get("/", async (req, res) => {
   if (!result) return res.sendStatus(404);
 
   return res.status(200).json(result);
+});
+
+// Deletes the user's logs and library and resets Today in one transaction,
+// preserving account, goals and the current history run.
+userRouter.delete("/data", async (req, res) => {
+  const { id } = res.locals.auth.user;
+  await deleteAllUserData(db, id);
+  return res.sendStatus(204);
 });
 
 userRouter.put("/", async (req, res) => {

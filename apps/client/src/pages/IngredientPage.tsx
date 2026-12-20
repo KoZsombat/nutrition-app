@@ -1,13 +1,18 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { LuTriangleAlert } from "react-icons/lu";
 import FoodFields from "../components/FoodFields";
 import FormActions from "../components/FormActions";
 import ModalPage from "../components/ModalPage";
 import OffProductSearch from "../components/OffProductSearch";
-import { errorText, useAsync } from "../hooks/useAsync";
+import ScreenSkeleton from "../components/ScreenSkeleton";
+import { useCachedQuery } from "../hooks/useCachedQuery";
+import { errorText } from "../hooks/useAsync";
+import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
 import { emptyFoodForm, parseFoodForm, type FoodForm } from "../lib/forms";
+import { CACHE_KEYS, cacheRemove, isOnline } from "../lib/offline";
 import type { Food } from "../lib/types";
 import { parseNumber } from "../lib/utils";
 
@@ -15,26 +20,57 @@ export default function IngredientPage() {
   const userId = useUserId();
   const foodId = Number(useParams().id) || null;
 
-  const { data: food, error, loading } = useAsync(
-    useCallback(
-      async () => (foodId ? (await api.load(userId)).foods.find((f) => f.id === foodId) : undefined),
-      [userId, foodId],
-    ),
+  const { data: load, error, loading, reload } = useCachedQuery(
+    userId,
+    foodId ? CACHE_KEYS.load(userId) : null,
+    () => api.load(userId),
   );
 
-  if (foodId && !food) {
+  if (foodId) {
+    if (loading && !load && !error) {
+      return (
+        <ModalPage title="Edit ingredient" closeTo="/manage" loading>
+          <ScreenSkeleton />
+        </ModalPage>
+      );
+    }
+    if (!load) {
+      return (
+        <ModalPage title="Edit ingredient" closeTo="/manage">
+          <div className="state-error-card" role="alert">
+            <span className="state-error-icon" aria-hidden="true">
+              <LuTriangleAlert size={24} />
+            </span>
+            <h2>Ingredient didn't load</h2>
+            <p>{error ?? "The request didn't complete. Check your connection and try again."}</p>
+            <button type="button" className="btn btn-primary" onClick={() => void reload()}>
+              Retry
+            </button>
+          </div>
+        </ModalPage>
+      );
+    }
+    const food = load.foods.find((item) => item.id === foodId);
+    if (!food) {
+      return (
+        <ModalPage title="Edit ingredient" closeTo="/manage">
+          <div className="empty">
+            <p className="empty-title">Ingredient not found</p>
+            <p className="empty-copy">It may have been deleted. Go back to Manage to pick another.</p>
+          </div>
+        </ModalPage>
+      );
+    }
     return (
-      <ModalPage
-        title="Edit ingredient"
-        closeTo="/manage"
-        error={error ?? (loading ? null : "Ingredient not found")}
-        loading={loading}
+      <IngredientForm
+        key={`${food.id}:${food.name}:${food.calories}:${food.protein}:${food.carbs}:${food.fat}`}
+        userId={userId}
+        food={food}
       />
     );
   }
 
-  // key remounts the form once the ingredient has loaded
-  return <IngredientForm key={food?.id ?? "new"} userId={userId} food={food} />;
+  return <IngredientForm key="new" userId={userId} food={undefined} />;
 }
 
 function toForm(food: Food | undefined): FoodForm {
@@ -50,6 +86,7 @@ function toForm(food: Food | undefined): FoodForm {
 
 function IngredientForm({ userId, food }: { userId: string; food: Food | undefined }) {
   const navigate = useNavigate();
+  const online = useOnline();
   const editMode = food !== undefined;
 
   const [form, setForm] = useState(() => toForm(food));
@@ -61,6 +98,10 @@ function IngredientForm({ userId, food }: { userId: string; food: Food | undefin
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    if (!isOnline() || !online) {
+      setFormError("Adding ingredients needs a connection. Reconnect and try again; your form is kept.");
+      return;
+    }
     const parsed = parseFoodForm(form);
     if (typeof parsed === "string") return setFormError(parsed);
 
@@ -75,9 +116,13 @@ function IngredientForm({ userId, food }: { userId: string; food: Food | undefin
         const created = await api.createFood(userId, parsed);
         // Also save it as a single-ingredient meal so it can be logged directly
         if (displayAsMeal) {
-          await api.createMeal(userId, { name: parsed.name, foods: [{ foodId: created.id, grams }] });
+          await api.createMeal(userId, {
+            name: parsed.name,
+            foods: [{ foodId: created.id, grams }],
+          });
         }
       }
+      await cacheRemove(CACHE_KEYS.load(userId));
       navigate("/manage");
     } catch (e) {
       setFormError(errorText(e));
@@ -86,77 +131,76 @@ function IngredientForm({ userId, food }: { userId: string; food: Food | undefin
   }
 
   return (
-    <ModalPage title={editMode ? "Edit ingredient" : "Add ingredient"} closeTo="/manage" error={formError}>
-      <form onSubmit={handleSubmit}>
+    <ModalPage
+      title={editMode ? "Edit ingredient" : "New ingredient"}
+      closeTo="/manage"
+      error={formError}
+    >
+      <form onSubmit={handleSubmit} className="stack">
         {!editMode && (
-          <div className="mb-6">
-            <OffProductSearch
-              onSelect={(p) =>
-                setForm({
-                  name: (p.brand ? `${p.name} (${p.brand})` : p.name).slice(0, 100),
-                  calories: String(p.calories),
-                  protein: String(p.protein),
-                  carbs: String(p.carbs),
-                  fat: String(p.fat),
-                })
-              }
-            />
-          </div>
+          <OffProductSearch
+            onSelect={(product) =>
+              setForm({
+                name: (product.brand ? `${product.name} (${product.brand})` : product.name).slice(
+                  0,
+                  100,
+                ),
+                calories: String(product.calories),
+                protein: String(product.protein),
+                carbs: String(product.carbs),
+                fat: String(product.fat),
+              })
+            }
+          />
         )}
+
         <FoodFields value={form} onChange={setForm} />
 
         {!editMode && (
-          <div className="mt-6 rounded-2xl border border-line bg-cream p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-4">
-              <label htmlFor="displayAsMeal" className="text-sm font-medium text-ink-2">
-                Also save as a meal
-              </label>
+          <div className="panel">
+            <div className="switch-row">
+              <div className="switch-copy">
+                <p className="switch-title" id="display-as-meal-label">
+                  Also save as a meal
+                </p>
+                <p className="switch-sub">Log it directly from Add meal in one tap.</p>
+              </div>
               <button
-                id="displayAsMeal"
                 type="button"
                 role="switch"
                 aria-checked={displayAsMeal}
-                onClick={() => setDisplayAsMeal((v) => !v)}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                  displayAsMeal ? "bg-leaf-500" : "bg-line"
-                }`}
+                aria-labelledby="display-as-meal-label"
+                onClick={() => setDisplayAsMeal((value) => !value)}
+                className="switch"
               >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-surface shadow transition-transform ${
-                    displayAsMeal ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
+                <span className="switch-thumb" />
               </button>
             </div>
             {displayAsMeal && (
-              <div className="mt-4 flex items-center gap-3">
-                <label htmlFor="mealGrams" className="text-sm font-medium text-ink-2">
-                  Portion size
+              <div className="field-box" style={{ marginTop: 12 }}>
+                <label className="field-label" htmlFor="meal-grams">
+                  Portion size (g)
                 </label>
-                <div className="relative w-28">
-                  <input
-                    id="mealGrams"
-                    inputMode="decimal"
-                    className="field bg-surface py-2 pl-3 pr-9 text-sm"
-                    value={mealGrams}
-                    onChange={(e) => setMealGrams(e.target.value.replace(/[^0-9.,]/g, ""))}
-                  />
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
-                    g
-                  </span>
-                </div>
+                <input
+                  id="meal-grams"
+                  inputMode="decimal"
+                  className="field"
+                  style={{ maxWidth: 140 }}
+                  value={mealGrams}
+                  onChange={(event) =>
+                    setMealGrams(event.target.value.replace(/[^0-9.,]/g, ""))
+                  }
+                />
               </div>
             )}
           </div>
         )}
 
-        <div className="mt-6 sm:mt-8">
-          <FormActions
-            submitLabel={editMode ? "Save changes" : "Add ingredient"}
-            saving={saving}
-            cancelTo="/manage"
-          />
-        </div>
+        <FormActions
+          submitLabel={editMode ? "Save changes" : "Add ingredient"}
+          saving={saving}
+          cancelTo="/manage"
+        />
       </form>
     </ModalPage>
   );

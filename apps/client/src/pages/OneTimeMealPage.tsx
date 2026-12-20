@@ -1,11 +1,15 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { LuTriangleAlert } from "react-icons/lu";
 import FoodFields from "../components/FoodFields";
 import FormActions from "../components/FormActions";
 import FormField from "../components/FormField";
 import IngredientPicker from "../components/IngredientPicker";
 import ModalPage from "../components/ModalPage";
-import { errorText, useAsync } from "../hooks/useAsync";
+import ScreenSkeleton from "../components/ScreenSkeleton";
+import { useCachedQuery } from "../hooks/useCachedQuery";
+import { errorText } from "../hooks/useAsync";
+import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
 import {
@@ -15,11 +19,13 @@ import {
   type FoodForm,
   type GramsByFood,
 } from "../lib/forms";
+import { CACHE_KEYS, cacheRemove, isOnline, logConsumed } from "../lib/offline";
 import type { Food } from "../lib/types";
 
 export default function OneTimeMealPage() {
   const userId = useUserId();
   const navigate = useNavigate();
+  const online = useOnline();
 
   const [name, setName] = useState("");
   const [grams, setGrams] = useState<GramsByFood>({});
@@ -30,12 +36,23 @@ export default function OneTimeMealPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const { data, error, loading } = useAsync(useCallback(() => api.load(userId), [userId]));
+  const { data, error, loading, reload } = useCachedQuery(
+    userId,
+    CACHE_KEYS.load(userId),
+    () => api.load(userId),
+  );
 
-  const foods = [...(data?.foods.filter((f) => !f.isOneTime) ?? []), ...createdFoods];
+  const foods = useMemo(
+    () => [...(data?.foods.filter((f) => !f.isOneTime) ?? []), ...createdFoods],
+    [data?.foods, createdFoods],
+  );
 
   async function handleCreateIngredient() {
     setFormError(null);
+    if (!isOnline() || !online) {
+      setFormError("Adding an ingredient needs a connection. Reconnect and try again.");
+      return;
+    }
     const parsed = parseFoodForm(newFood);
     if (typeof parsed === "string") return setFormError(parsed);
 
@@ -55,13 +72,20 @@ export default function OneTimeMealPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    if (!isOnline() || !online) {
+      setFormError(
+        "A one-time meal needs a connection to create. Log a saved meal from Add meal while offline, or reconnect and try again.",
+      );
+      return;
+    }
     const parsed = parseMealForm(name, grams);
     if (typeof parsed === "string") return setFormError(parsed);
 
     setSaving(true);
     try {
       const meal = await api.createMeal(userId, { ...parsed, isOneTime: true });
-      await api.addConsumed(userId, meal.id);
+      await cacheRemove(CACHE_KEYS.load(userId));
+      await logConsumed(userId, meal.id);
       navigate("/home");
     } catch (e) {
       setFormError(errorText(e));
@@ -69,34 +93,63 @@ export default function OneTimeMealPage() {
     }
   }
 
+  if (loading && !data && !error) {
+    return (
+      <ModalPage title="One-time meal" closeTo="/append" loading>
+        <ScreenSkeleton />
+      </ModalPage>
+    );
+  }
+
+  if (!data && error) {
+    return (
+      <ModalPage title="One-time meal" closeTo="/append">
+        <div className="state-error-card" role="alert">
+          <span className="state-error-icon" aria-hidden="true">
+            <LuTriangleAlert size={24} />
+          </span>
+          <h2>Ingredients didn't load</h2>
+          <p>{error}</p>
+          <button type="button" className="btn btn-primary" onClick={() => void reload()}>
+            Retry
+          </button>
+        </div>
+      </ModalPage>
+    );
+  }
+
   return (
-    <ModalPage title="One-time meal" closeTo="/append" error={formError ?? error} loading={loading && !data}>
-      <form onSubmit={handleSubmit}>
-        <p className="mb-4 sm:mb-6 text-sm text-muted">
+    <ModalPage title="One-time meal" closeTo="/append" error={formError}>
+      <form onSubmit={handleSubmit} className="stack">
+        <p className="screen-lead">
           Log something you won't eat again. It goes straight into today and won't clutter your
           saved meals.
         </p>
 
-        <div className="mb-4 sm:mb-6">
-          <FormField label="Meal name" name="meal-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
+        <FormField
+          label="Meal name"
+          name="meal-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
 
-        <div className="mt-4 sm:mt-6 mb-2 sm:mb-4">
+        <div>
           <button
             type="button"
-            onClick={() => setShowCreate(!showCreate)}
-            className="w-full px-4 py-2 mb-2 rounded-full bg-leaf-50 text-leaf-700 text-sm font-semibold hover:bg-leaf-100 transition-all"
+            className="btn btn-soft btn-small full-btn"
+            aria-expanded={showCreate}
+            onClick={() => setShowCreate((open) => !open)}
           >
             {showCreate ? "Hide new ingredient" : "Create a one-time ingredient"}
           </button>
           {showCreate && (
-            <div className="p-3 bg-cream rounded-xl border border-line space-y-3">
+            <div className="panel stack" style={{ marginTop: 8 }}>
               <FoodFields value={newFood} onChange={setNewFood} idPrefix="onetime" />
               <button
                 type="button"
                 disabled={creating}
-                onClick={handleCreateIngredient}
-                className="w-full px-4 py-2 rounded-full bg-leaf-500 text-white text-sm font-semibold hover:bg-leaf-600 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                onClick={() => void handleCreateIngredient()}
+                className="btn btn-primary w-full"
               >
                 {creating ? "Adding…" : "Add ingredient"}
               </button>
@@ -105,7 +158,7 @@ export default function OneTimeMealPage() {
         </div>
 
         <IngredientPicker foods={foods} grams={grams} onChange={setGrams} />
-        <FormActions submitLabel="Add meal" saving={saving} cancelTo="/append" />
+        <FormActions submitLabel="Add to today" saving={saving} cancelTo="/append" />
       </form>
     </ModalPage>
   );

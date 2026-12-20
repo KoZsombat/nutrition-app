@@ -1,4 +1,6 @@
 import { API_URL, signOut } from "./auth";
+import { clearAllLocalData } from "./device-cleanup";
+import { clearCachedSession } from "./session-cache";
 import type {
   Consumed,
   Food,
@@ -6,7 +8,6 @@ import type {
   HistoryEntry,
   Intake,
   LoadData,
-  Macros,
   Meal,
   MealInput,
   OffProduct,
@@ -54,7 +55,13 @@ async function request<T>(
   });
 
   if (res.status === 401) {
-    await signOut();
+    try {
+      await signOut();
+    } catch {
+      // Session is already invalid; local cleanup below still runs
+    }
+    clearCachedSession();
+    await clearAllLocalData();
     window.location.href = "/sign-in";
     throw new ApiError(401, "Session expired");
   }
@@ -73,6 +80,8 @@ export const getProfile = (userId: string) =>
   request<Profile>(`/user/${userId}`);
 export const updateProfile = (userId: string, data: ProfileUpdate) =>
   request<Profile>(`/user/${userId}`, "PUT", data);
+export const deleteAllData = (userId: string) =>
+  request<null>(`/user/${userId}/data`, "DELETE");
 
 // Foods
 export const createFood = (userId: string, data: FoodInput) =>
@@ -134,8 +143,8 @@ export const setCreatine = (userId: string, done: boolean) =>
 // History
 export const getHistory = (userId: string) =>
   request<HistoryEntry[]>(`/history/${userId}`);
-export const addHistory = (userId: string, macros: Macros) =>
-  request<HistoryEntry>(`/history/${userId}`, "POST", macros);
+export const saveDay = (userId: string) =>
+  request<HistoryEntry>(`/history/${userId}/save-day`, "POST");
 export const clearHistory = (userId: string) =>
   request<null>(`/history/${userId}`, "DELETE");
 

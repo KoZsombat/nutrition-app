@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { IoCloseOutline } from "react-icons/io5";
+import { LuX } from "react-icons/lu";
 import FormAlert from "./FormAlert";
+import OfflineBanner from "./OfflineBanner";
+import ScreenSkeleton from "./ScreenSkeleton";
+import { useUserId } from "../hooks/useUserId";
 
 type ModalPageProps = {
   title: string;
@@ -13,9 +16,9 @@ type ModalPageProps = {
   children?: ReactNode;
 };
 
-const widths = { md: "max-w-2xl", lg: "max-w-4xl", xl: "max-w-6xl" };
+const widths = { md: "720px", lg: "960px", xl: "1120px" };
 
-// Full-screen panel with a title bar and close button, as in the old app
+// Full-screen page with a title bar and close button for forms and deep screens
 export default function ModalPage({
   title,
   closeTo,
@@ -26,30 +29,28 @@ export default function ModalPage({
   children,
 }: ModalPageProps) {
   const navigate = useNavigate();
+  const userId = useUserId();
 
   return (
-    <div className="modal-panel fixed inset-0 z-30 flex flex-col overflow-hidden pt-[max(1.25rem,env(safe-area-inset-top))]">
-      <div className="flex flex-row justify-between items-center gap-2 px-3 sm:px-6 py-2 sm:py-4 border-b border-line bg-paper shrink-0">
-        <h1 className="text-3xl sm:text-4xl font-bold text-ink truncate">{title}</h1>
-        <div className="flex flex-row items-center gap-2 shrink-0">
+    <div className="page-panel">
+      <div className="page-head">
+        <h1>{title}</h1>
+        <div className="flex items-center gap-2 shrink-0">
           {actions}
           <button
             type="button"
-            className="hover:bg-leaf-50 text-ink rounded-full p-2 transition-colors cursor-pointer"
+            className="icon-btn"
             onClick={() => navigate(closeTo)}
             aria-label="Close"
           >
-            <IoCloseOutline size={28} />
+            <LuX size={22} aria-hidden="true" />
           </button>
         </div>
       </div>
-      <div className={`overflow-y-auto flex-1 px-3 pt-3 sm:px-6 sm:pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] mx-auto w-full ${widths[width]}`}>
-        {error && (
-          <div className="mb-4">
-            <FormAlert>{error}</FormAlert>
-          </div>
-        )}
-        {loading ? <p className="py-12 text-center text-muted">Loading…</p> : children}
+      <OfflineBanner userId={userId} />
+      <div className="page-body" style={{ maxWidth: widths[width] }}>
+        {error && <FormAlert>{error}</FormAlert>}
+        {loading ? <ScreenSkeleton /> : children}
       </div>
     </div>
   );

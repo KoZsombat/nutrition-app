@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LuLeaf } from "react-icons/lu";
 
 type AuthLayoutProps = {
   title: string;
@@ -7,26 +8,24 @@ type AuthLayoutProps = {
   children: ReactNode;
 };
 
-export default function AuthLayout({
-  title,
-  subtitle,
-  footer,
-  children,
-}: AuthLayoutProps) {
+export default function AuthLayout({ title, subtitle, footer, children }: AuthLayoutProps) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-paper px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex justify-center">
-          <img src="/leaf.svg" alt="Logo" className="h-12 w-12" />
+    <main className="auth-shell">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <span className="brand-mark" aria-hidden="true">
+            <LuLeaf size={18} />
+          </span>
+          <span className="brand-name">Nutrition App</span>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-6 sm:p-8 shadow-card">
-          <h1 className="text-2xl font-bold text-ink">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
-          <div className="mt-6">{children}</div>
+        <div className="panel">
+          <div>
+            <h1>{title}</h1>
+            {subtitle && <p className="auth-sub">{subtitle}</p>}
+          </div>
+          {children}
         </div>
-        {footer && (
-          <p className="mt-6 text-center text-sm text-muted">{footer}</p>
-        )}
+        {footer && <p className="auth-foot">{footer}</p>}
       </div>
     </main>
   );

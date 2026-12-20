@@ -1,85 +1,125 @@
-import { useCallback } from "react";
 import { Link } from "react-router-dom";
-import { FaBookOpen, FaLink, FaPlus } from "react-icons/fa";
-import ModalPage from "../components/ModalPage";
-import { useAsync } from "../hooks/useAsync";
+import { LuBookOpen, LuChevronRight, LuLink, LuPlus, LuTriangleAlert } from "react-icons/lu";
+import InlineError from "../components/InlineError";
+import ScreenSkeleton from "../components/ScreenSkeleton";
+import { useCachedQuery } from "../hooks/useCachedQuery";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
+import { CACHE_KEYS } from "../lib/offline";
 
 export default function RecipesPage() {
   const userId = useUserId();
-  const { data, error, loading } = useAsync(
-    useCallback(() => api.listRecipes(userId), [userId]),
+
+  const { data, error, loading, reload } = useCachedQuery(
+    userId,
+    CACHE_KEYS.recipes(userId),
+    () => api.listRecipes(userId),
   );
-  const recipes = data ?? [];
+
+  if (loading && data === undefined) {
+    return (
+      <div className="screen">
+        <ScreenSkeleton />
+      </div>
+    );
+  }
+
+  if (data === undefined) {
+    return (
+      <div className="screen">
+        <div className="state-error-card" role="alert">
+          <span className="state-error-icon" aria-hidden="true">
+            <LuTriangleAlert size={24} />
+          </span>
+          <h2>Recipes didn't load</h2>
+          <p>{error ?? "The request didn't complete. Check your connection and try again."}</p>
+          <button type="button" className="btn btn-primary" onClick={() => void reload()}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const recipes = data;
 
   return (
-    <ModalPage
-      title="Recipes"
-      closeTo="/home"
-      width="xl"
-      error={error}
-      loading={loading && !data}
-    >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 mb-5 sm:mb-8">
-        <Link
-          to="/recipes/new"
-          className="flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-leaf-500 text-white font-semibold text-sm sm:text-base hover:bg-leaf-600 transition-all active:scale-95 shadow-card"
-        >
-          <FaPlus size={14} />
+    <div className="screen">
+      <div className="screen-head">
+        <div>
+          <p className="date">Recipe book</p>
+          <h1>Recipes</h1>
+        </div>
+        <span className="pill">
+          {recipes.length} saved
+        </span>
+      </div>
+      <p className="screen-lead">
+        Recipes you keep to cook and weigh later. Tap one for ingredients and steps.
+      </p>
+
+      {error && (
+        <InlineError
+          title="Showing recipes saved on this device"
+          copy={`Couldn't refresh from the server: ${error}`}
+          actionLabel="Retry"
+          onAction={() => void reload()}
+        />
+      )}
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Link to="/recipes/new" className="btn btn-primary flex-1">
+          <LuPlus size={18} aria-hidden="true" />
           New recipe
         </Link>
-        <Link
-          to="/recipes/new?import=1"
-          className="flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-leaf-100 text-leaf-700 border border-leaf-200 font-semibold text-sm sm:text-base hover:bg-leaf-200 transition-all active:scale-95"
-        >
-          <FaLink size={14} />
+        <Link to="/recipes/new?import=1" className="btn btn-soft flex-1">
+          <LuLink size={16} aria-hidden="true" />
           Import link or video
         </Link>
       </div>
 
       {recipes.length === 0 ? (
-        <div className="text-center py-12">
-          <FaBookOpen size={36} className="mx-auto mb-3 text-leaf-300" />
-          <p className="font-semibold text-ink">No recipes yet</p>
-          <p className="text-sm text-muted mt-1">
-            Write your own with photos and steps, or import one from a link or video.
+        <div className="empty">
+          <p className="empty-title">No recipes in the book</p>
+          <p className="empty-copy">
+            Tap New recipe to write one with ingredients and steps, or import one from a link or
+            cooking video.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <ul className="recipe-list">
           {recipes.map((recipe) => (
-            <Link
-              key={recipe.id}
-              to={`/recipes/${recipe.id}`}
-              className="bg-surface rounded-xl border border-line overflow-hidden shadow-soft hover:border-leaf-300 transition-colors"
-            >
-              {recipe.image ? (
-                <img
-                  src={recipe.image}
-                  alt=""
-                  className="w-full aspect-video object-cover bg-cream"
-                />
-              ) : (
-                <div className="w-full aspect-video bg-leaf-50 flex items-center justify-center">
-                  <FaBookOpen size={28} className="text-leaf-300" />
-                </div>
-              )}
-              <div className="p-4">
-                <p className="font-semibold text-ink truncate">{recipe.title}</p>
-                {recipe.description && (
-                  <p className="text-xs text-muted line-clamp-2 mt-1">{recipe.description}</p>
+            <li key={recipe.id}>
+              <Link to={`/recipes/${recipe.id}`} className="recipe-card">
+                {recipe.image ? (
+                  <img src={recipe.image} alt="" className="recipe-thumb" />
+                ) : (
+                  <span className="recipe-tile" aria-hidden="true">
+                    <LuBookOpen size={22} />
+                  </span>
                 )}
-                <p className="num text-[11px] text-muted mt-2">
-                  {recipe.ingredients.length}{" "}
-                  {recipe.ingredients.length === 1 ? "ingredient" : "ingredients"} ·{" "}
-                  {recipe.steps.length} {recipe.steps.length === 1 ? "step" : "steps"}
-                </p>
-              </div>
-            </Link>
+                <span className="recipe-copy">
+                  <span className="recipe-title">{recipe.title}</span>
+                  {recipe.description && (
+                    <span className="recipe-desc">{recipe.description}</span>
+                  )}
+                  <span className="recipe-meta">
+                    {recipe.ingredients.length}{" "}
+                    {recipe.ingredients.length === 1 ? "ingredient" : "ingredients"} ·{" "}
+                    {recipe.steps.length} {recipe.steps.length === 1 ? "step" : "steps"}
+                    {recipe.servings
+                      ? ` · ${recipe.servings} ${recipe.servings === 1 ? "serving" : "servings"}`
+                      : ""}
+                  </span>
+                </span>
+                <span className="recipe-chevron" aria-hidden="true">
+                  <LuChevronRight size={20} />
+                </span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </ModalPage>
+    </div>
   );
 }
