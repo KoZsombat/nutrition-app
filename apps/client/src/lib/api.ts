@@ -161,3 +161,8 @@ export const lookupOff = (code: string) =>
 // Non-secret server settings, e.g. whether Google sign-in is configured
 export const getConfig = () =>
   request<{ googleEnabled: boolean }>("/config");
+
+// Exchanges the one-time code from the native OAuth deep link for a session
+// cookie inside the app WebView.
+export const exchangeMobileAuthCode = (code: string) =>
+  request<{ ok: boolean }>(`/mobile-auth/exchange?code=${encodeURIComponent(code)}`);
