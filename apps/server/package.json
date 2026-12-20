@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "tsx src/server.ts",
     "start": "node --import tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
     "db:generate": "drizzle-kit generate --config src/drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config src/drizzle.config.ts",
     "db:push": "drizzle-kit push --config src/drizzle.config.ts"
