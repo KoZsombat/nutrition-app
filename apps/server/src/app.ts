@@ -13,6 +13,7 @@ import { historyRouter } from "./routes/history.js";
 import { intakeRouter } from "./routes/intake.js";
 import { loadRouter } from "./routes/load.js";
 import { mealRouter } from "./routes/meal.js";
+import { mobileAuthRouter } from "./routes/mobile-auth.js";
 import { offRouter } from "./routes/off.js";
 import { recipeRouter } from "./routes/recipe.js";
 import { userRouter } from "./routes/user.js";
@@ -90,6 +91,10 @@ export function createApp(options: AppOptions = {}): Express {
       googleEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
     });
   });
+
+  // Native Google OAuth completes in the system browser and returns a
+  // one-time code that the app exchanges for its own WebView session cookie.
+  app.use("/api/mobile-auth", mobileAuthRouter);
 
   app.all("/api/auth/*splat", authLimiter, authHandler);
 
