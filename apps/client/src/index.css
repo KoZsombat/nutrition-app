@@ -2510,6 +2510,21 @@ option {
   font-size: var(--fs-12);
 }
 
+.widget-add {
+  width: 100%;
+}
+
+.widget-native-note {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--fs-14);
+  line-height: 1.45;
+}
+
 @media (min-width: 640px) {
   .widget-home {
     grid-template-columns: repeat(4, minmax(0, 1fr));

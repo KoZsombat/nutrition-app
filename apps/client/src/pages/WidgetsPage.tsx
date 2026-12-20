@@ -7,8 +7,14 @@ import { useCachedQuery } from "../hooks/useCachedQuery";
 import { useTheme } from "../hooks/useTheme";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
-import { pushNativeWidgetSnapshot } from "../lib/nativeWidgets";
+import {
+  nativeWidgetPlatform,
+  pinNativeWidget,
+  pushNativeWidgetSnapshot,
+  type NativePlatform,
+} from "../lib/nativeWidgets";
 import { CACHE_KEYS } from "../lib/offline";
+import { useToast } from "../lib/toast";
 import { buildWidgetSnapshot } from "../lib/widgetSnapshot";
 import {
   dayKey,
@@ -26,6 +32,12 @@ import { dayMacros } from "../lib/utils";
 const BOTTLE_LITERS = 0.25;
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+const WIDGET_NAMES: Record<WidgetKey, string> = {
+  today: "Today",
+  water: "Water",
+  streak: "Streak",
+  week: "This week",
+};
 
 function WidgetScene() {
   return (
@@ -101,10 +113,11 @@ type WidgetShellProps = {
   widgetKey: WidgetKey;
   size: WidgetSize;
   onSize: (key: WidgetKey, size: WidgetSize) => void;
+  onAdd?: () => void;
   children: ReactNode;
 };
 
-function WidgetShell({ name, widgetKey, size, onSize, children }: WidgetShellProps) {
+function WidgetShell({ name, widgetKey, size, onSize, onAdd, children }: WidgetShellProps) {
   const wide = size === "medium";
   return (
     <div className={`widget-col${wide ? " widget-col--wide" : ""}`}>
@@ -128,12 +141,18 @@ function WidgetShell({ name, widgetKey, size, onSize, children }: WidgetShellPro
           </button>
         ))}
       </div>
+      {onAdd && (
+        <button type="button" className="btn btn-secondary btn-small widget-add" onClick={onAdd}>
+          Add to Home Screen
+        </button>
+      )}
     </div>
   );
 }
 
 export default function WidgetsPage() {
   const userId = useUserId();
+  const toast = useToast();
 
   const loadQuery = useCachedQuery(userId, CACHE_KEYS.load(userId), () => api.load(userId));
   const profileQuery = useCachedQuery(userId, CACHE_KEYS.profile(userId), () =>
@@ -148,6 +167,18 @@ export default function WidgetsPage() {
 
   const [sizes, setSizes] = useState<WidgetSizes>(() => readWidgetSizes(userId));
   const restDays = useMemo(() => readRestDays(userId), [userId]);
+  const [platform, setPlatform] = useState<NativePlatform | null>(null);
+  const [nativeHint, setNativeHint] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void nativeWidgetPlatform().then((value) => {
+      if (active) setPlatform(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadData = loadQuery.data;
   const profile = profileQuery.data;
@@ -230,8 +261,34 @@ export default function WidgetsPage() {
     setSizes(writeWidgetSize(userId, widget, size));
   }
 
+  async function handleAdd(widget: WidgetKey) {
+    const name = WIDGET_NAMES[widget];
+    if (platform === "ios") {
+      setNativeHint(
+        `To add the ${name} widget on iPhone: touch and hold the Home Screen, tap + in the top-left corner, search for Nutrition App, then choose ${name}.`,
+      );
+      return;
+    }
+    if (platform !== "android") {
+      setNativeHint("Home Screen widgets are available in the Android and iOS apps.");
+      return;
+    }
+    const result = await pinNativeWidget(widget);
+    if (result.requested) {
+      setNativeHint(null);
+      toast.show("Confirm the widget prompt on your Home Screen.");
+      return;
+    }
+    setNativeHint(
+      result.supported
+        ? `Couldn't open the widget prompt. Touch and hold an empty spot on your Home Screen, choose Widgets, then pick Nutrition App → ${name}.`
+        : `This launcher doesn't support one-tap pinning. Touch and hold an empty spot on your Home Screen, choose Widgets, then pick Nutrition App → ${name}.`,
+    );
+  }
+
   const refreshError =
     loadQuery.error ?? profileQuery.error ?? intakeQuery.error ?? historyQuery.error;
+  const canAdd = platform === "android" || platform === "ios";
 
   function retryAll() {
     void loadQuery.reload();
@@ -254,6 +311,12 @@ export default function WidgetsPage() {
         follow Night or Meadow and update as you log.
       </p>
 
+      {nativeHint && (
+        <p className="widget-native-note" role="status">
+          {nativeHint}
+        </p>
+      )}
+
       {refreshError && (
         <InlineError
           title="Showing data saved on this device"
@@ -269,6 +332,7 @@ export default function WidgetsPage() {
           widgetKey="today"
           size={sizes.today}
           onSize={handleSize}
+          onAdd={canAdd ? () => void handleAdd("today") : undefined}
         >
           <div className="w-main">
             <p className="widget-label">Today</p>
@@ -306,6 +370,7 @@ export default function WidgetsPage() {
           widgetKey="water"
           size={sizes.water}
           onSize={handleSize}
+          onAdd={canAdd ? () => void handleAdd("water") : undefined}
         >
           <div className="w-main">
             <p className="widget-label">Water</p>
@@ -335,6 +400,7 @@ export default function WidgetsPage() {
           widgetKey="streak"
           size={sizes.streak}
           onSize={handleSize}
+          onAdd={canAdd ? () => void handleAdd("streak") : undefined}
         >
           <div className="w-main">
             <p className="widget-label">Streak</p>
@@ -356,6 +422,7 @@ export default function WidgetsPage() {
           widgetKey="week"
           size={sizes.week}
           onSize={handleSize}
+          onAdd={canAdd ? () => void handleAdd("week") : undefined}
         >
           <div className="w-main">
             <p className="widget-label">This week</p>

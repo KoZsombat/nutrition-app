@@ -78,9 +78,9 @@ VITE_API_URL=https://your-api-host npm run android:apk
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`VITE_API_URL` must point at the deployed API (the WebView origin is `https://localhost`, not the API host). Build needs JDK 17+, Android SDK platform 37 and build-tools 36. Long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
+`VITE_API_URL` must point at the deployed API (the WebView origin is `https://localhost`, not the API host). Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
 
-iOS is scaffolded (`ios/App`): a Capacitor app (`dev.kozsombat.nutrition`, iOS 17+) plus a `NutritionWidgets` WidgetKit extension (iOS 17+) wired to the same four widgets and the same App Group / JSON snapshot contract as Android. The extension and Capacitor plugin sources pass syntax checks, but the Xcode project has not been compiled or run on a simulator here (no Xcode iOS SDK on this machine). `npm run ios:sync` updates web assets; then open `apps/client/ios/App/App.xcodeproj` in Xcode, set the signing team for both targets (the App Group `group.dev.kozsombat.nutrition` must exist in the team's account), build, and add a widget from the iOS home-screen widget gallery.
+iOS is scaffolded (`ios/App`): a Capacitor app (`dev.kozsombat.nutrition`, iOS 17+) plus a `NutritionWidgets` WidgetKit extension (iOS 17+) wired to the same four widgets and the same App Group / JSON snapshot contract as Android. The extension and Capacitor plugin sources pass syntax checks, but the Xcode project has not been compiled or run on a simulator here (no Xcode iOS SDK on this machine). `npm run ios:sync` updates web assets; then open `apps/client/ios/App/App.xcodeproj` in Xcode, set the signing team for both targets (the App Group `group.dev.kozsombat.nutrition` must exist in the team's account), build, and add a widget from the iOS home-screen widget gallery. The app's Widgets page shows the same instructions when **Add to Home Screen** is pressed on iPhone.
 
 ## Under the hood
 
