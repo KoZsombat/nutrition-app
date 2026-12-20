@@ -2,6 +2,7 @@
 // these helpers read and change it afterwards. No context needed.
 
 export type Theme = "night" | "meadow";
+export const THEME_EVENT = "pip:theme";
 
 export function getTheme(): Theme {
   return document.documentElement.classList.contains("dark") ? "night" : "meadow";
@@ -18,4 +19,5 @@ export function setTheme(theme: Theme) {
   } catch {
     // Storage can be unavailable (private mode); the theme still applies for this visit
   }
+  window.dispatchEvent(new Event(THEME_EVENT));
 }
