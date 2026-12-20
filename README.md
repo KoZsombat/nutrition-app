@@ -9,11 +9,12 @@ A full-stack nutrition tracker for logging meals, hitting your macro and water g
 ## What it does
 
 - Tracks calories, protein, carbs and fat against targets you set yourself
-- Logs water and, if you turn it on, creatine, with a daily streak to keep you honest
+- Logs water and, if you turn it on, creatine, with a daily streak, a rest day and Pip the sprout growing a leaf per saved day
 - Saves reusable ingredients and meals, and lets you log one-off meals that don't clutter your library
 - Keeps a recipe book with photos, ingredients and steps, and imports recipes from a web page or cooking video into the same editable form
 - Signs you in with email and password (with email verification) or Google
-- Runs as an installable PWA with light and dark themes
+- Runs as an installable PWA with Night (dark) and Meadow (light) themes, live in-app widgets for Today, water, streak and the week, and home-screen shortcuts to Add meal and Widgets
+- Keeps a local copy in IndexedDB (Dexie): reads render offline, and logging or removing meals, water and creatine queues and syncs when you're back online
 
 When you save a day to history, today's meals, water and creatine reset for the next one.
 
@@ -66,7 +67,7 @@ The frontend runs at `http://localhost:5173`. Verification and password-reset em
 
 ## Under the hood
 
-React 19 and TypeScript on the front, with Tailwind CSS 4 and React Router. Express 5 and PostgreSQL on the back, using Drizzle ORM. Auth is handled by Better Auth (cookie sessions, email verification, optional Google OAuth). The build is Vite with `vite-plugin-pwa`.
+React 19 and TypeScript on the front, with Tailwind CSS 4, React Router and Dexie (IndexedDB) for the offline cache and sync queue. Express 5 and PostgreSQL on the back, using Drizzle ORM. Auth is handled by Better Auth (cookie sessions, email verification, optional Google OAuth). The build is Vite with `vite-plugin-pwa`.
 
 If you want to dig in:
 
@@ -76,6 +77,8 @@ If you want to dig in:
 | `apps/server/src/db/schemas` | the database schema |
 | `apps/server/drizzle` | migrations |
 | `apps/client/src/lib/api.ts` | the client's API layer |
+| `apps/client/src/lib/offline.ts` | IndexedDB cache, offline outbox and sync |
+| `apps/client/src/lib/progress.ts` | streak, rest days, week chart and widget sizes |
 
 ## License
 

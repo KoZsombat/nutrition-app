@@ -87,16 +87,3 @@ export function groupByDay(entries: HistoryEntry[]) {
     .map(([date, macros]) => ({ date, ...roundMacros(macros) }));
 }
 
-// Consecutive days with an entry, counting back from today (or yesterday)
-export function streak(entries: HistoryEntry[]) {
-  const days = new Set(entries.map((e) => dateKey(e.date)));
-  const cursor = new Date();
-  if (!days.has(dateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
-
-  let count = 0;
-  while (days.has(dateKey(cursor))) {
-    count++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return count;
-}

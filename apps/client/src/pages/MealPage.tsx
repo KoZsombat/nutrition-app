@@ -1,13 +1,18 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { LuTriangleAlert } from "react-icons/lu";
 import FormActions from "../components/FormActions";
 import FormField from "../components/FormField";
 import IngredientPicker from "../components/IngredientPicker";
 import ModalPage from "../components/ModalPage";
-import { errorText, useAsync } from "../hooks/useAsync";
+import ScreenSkeleton from "../components/ScreenSkeleton";
+import { useCachedQuery } from "../hooks/useCachedQuery";
+import { errorText } from "../hooks/useAsync";
+import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
 import { parseMealForm, type GramsByFood } from "../lib/forms";
+import { CACHE_KEYS, cacheRemove, isOnline } from "../lib/offline";
 import type { LoadData, Meal } from "../lib/types";
 import { byId, mealMacros, roundMacros } from "../lib/utils";
 
@@ -17,16 +22,56 @@ const toGrams = (meal: Meal): GramsByFood =>
 export default function MealPage() {
   const userId = useUserId();
   const mealId = Number(useParams().id) || null;
-  const title = mealId ? "Edit meal" : "Create meal";
+  const title = mealId ? "Edit meal" : "New meal";
 
-  const { data, error, loading } = useAsync(useCallback(() => api.load(userId), [userId]));
+  const { data, error, loading, reload } = useCachedQuery(
+    userId,
+    CACHE_KEYS.load(userId),
+    () => api.load(userId),
+  );
 
-  if (!data) return <ModalPage title={title} closeTo="/manage" error={error} loading={loading} />;
+  if (!data) {
+    if (loading && !error) {
+      return (
+        <ModalPage title={title} closeTo="/manage" loading>
+          <ScreenSkeleton />
+        </ModalPage>
+      );
+    }
+    return (
+      <ModalPage title={title} closeTo="/manage">
+        <div className="state-error-card" role="alert">
+          <span className="state-error-icon" aria-hidden="true">
+            <LuTriangleAlert size={24} />
+          </span>
+          <h2>{error ? "Meal didn't load" : "Meal not found"}</h2>
+          <p>{error ?? "This meal may have been deleted. Go back to Manage to pick another."}</p>
+          {error && (
+            <button type="button" className="btn btn-primary" onClick={() => void reload()}>
+              Retry
+            </button>
+          )}
+        </div>
+      </ModalPage>
+    );
+  }
 
   const meal = mealId ? data.meals.find((m) => m.id === mealId) : undefined;
-  if (mealId && !meal) return <ModalPage title={title} closeTo="/manage" error="Meal not found" />;
+  if (mealId && !meal) {
+    return (
+      <ModalPage title={title} closeTo="/manage">
+        <div className="empty">
+          <p className="empty-title">Meal not found</p>
+          <p className="empty-copy">It may have been deleted. Go back to Manage to pick another.</p>
+        </div>
+      </ModalPage>
+    );
+  }
 
-  return <MealForm userId={userId} data={data} meal={meal} title={title} />;
+  const mealKey = meal
+    ? `${meal.id}:${meal.name}:${meal.foods.map((f) => `${f.foodId}-${f.grams}`).join(",")}`
+    : "new";
+  return <MealForm key={mealKey} userId={userId} data={data} meal={meal} title={title} />;
 }
 
 function MealForm({
@@ -41,6 +86,7 @@ function MealForm({
   title: string;
 }) {
   const navigate = useNavigate();
+  const online = useOnline();
   const [name, setName] = useState(meal?.name ?? "");
   const [grams, setGrams] = useState<GramsByFood>(() => (meal ? toGrams(meal) : {}));
   const [showDuplicate, setShowDuplicate] = useState(false);
@@ -48,6 +94,7 @@ function MealForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const foodMap = useMemo(() => byId(data.foods), [data.foods]);
   // One-time ingredients only show up when this meal already uses them
   const foods = data.foods.filter((f) => !f.isOneTime || grams[f.id] !== undefined);
   const savedMeals = data.meals
@@ -58,7 +105,7 @@ function MealForm({
   const totals =
     typeof preview === "string"
       ? null
-      : roundMacros(mealMacros({ ...preview, id: 0, userId, isOneTime: false }, byId(data.foods)));
+      : roundMacros(mealMacros({ ...preview, id: 0, userId, isOneTime: false }, foodMap));
 
   function duplicate(source: Meal) {
     setName(`${source.name} (copy)`);
@@ -70,6 +117,10 @@ function MealForm({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
+    if (!isOnline() || !online) {
+      setFormError("Editing the library needs a connection. Reconnect and try again; your form is kept.");
+      return;
+    }
     const parsed = parseMealForm(name, grams);
     if (typeof parsed === "string") return setFormError(parsed);
 
@@ -77,6 +128,7 @@ function MealForm({
     try {
       if (meal) await api.updateMeal(userId, meal.id, parsed);
       else await api.createMeal(userId, parsed);
+      await cacheRemove(CACHE_KEYS.load(userId));
       navigate("/manage");
     } catch (e) {
       setFormError(errorText(e));
@@ -86,42 +138,55 @@ function MealForm({
 
   return (
     <ModalPage title={title} closeTo="/manage" error={formError}>
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4 sm:mb-6">
-          <FormField label="Meal name" name="meal-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
+      <form onSubmit={handleSubmit} className="stack">
+        <FormField
+          label="Meal name"
+          name="meal-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
 
         {!meal && data.meals.some((m) => !m.isOneTime) && (
-          <div className="mt-4 sm:mt-6 mb-2 sm:mb-4">
+          <div>
             <button
               type="button"
-              onClick={() => setShowDuplicate(!showDuplicate)}
-              className="w-full px-4 py-2 mb-2 rounded-full bg-leaf-50 text-leaf-700 text-sm font-semibold hover:bg-leaf-100 transition-all"
+              className="btn btn-soft btn-small full-btn"
+              onClick={() => setShowDuplicate((open) => !open)}
+              aria-expanded={showDuplicate}
             >
-              {showDuplicate ? "Hide" : "Duplicate an existing meal"}
+              {showDuplicate ? "Hide existing meals" : "Duplicate an existing meal"}
             </button>
             {showDuplicate && (
-              <div className="p-3 bg-cream rounded-xl border border-line">
+              <div className="import-box" style={{ marginTop: 8 }}>
+                <label className="field-label" htmlFor="duplicate-search">
+                  Search meals
+                </label>
                 <input
+                  id="duplicate-search"
+                  type="search"
                   placeholder="Search meals"
-                  className="field bg-surface text-sm mb-2"
+                  className="field"
                   value={duplicateSearch}
-                  onChange={(e) => setDuplicateSearch(e.target.value)}
+                  onChange={(event) => setDuplicateSearch(event.target.value)}
                 />
-                <div className="space-y-1 max-h-37.5 overflow-y-auto">
+                <div
+                  className="manage-list"
+                  style={{ maxHeight: 220, overflowY: "auto" }}
+                >
                   {savedMeals.length > 0 ? (
-                    savedMeals.map((m) => (
+                    savedMeals.map((source) => (
                       <button
                         type="button"
-                        key={m.id}
-                        onClick={() => duplicate(m)}
-                        className="w-full text-left px-3 py-2 rounded-lg text-sm text-ink-2 bg-surface hover:bg-leaf-50 border border-line transition-all"
+                        key={source.id}
+                        onClick={() => duplicate(source)}
+                        className="manage-row"
+                        style={{ textAlign: "left", cursor: "pointer", minHeight: 44 }}
                       >
-                        {m.name}
+                        <span className="manage-name">{source.name}</span>
                       </button>
                     ))
                   ) : (
-                    <p className="text-sm text-muted p-2">No meals found</p>
+                    <p className="helper">No meals match this search.</p>
                   )}
                 </div>
               </div>
@@ -131,16 +196,27 @@ function MealForm({
 
         <IngredientPicker foods={foods} grams={grams} onChange={setGrams} />
 
-        <div className="mb-4 sm:mb-6 rounded-xl bg-cream border border-line px-4 py-3">
-          <p className="num text-[11px] uppercase tracking-wider text-muted">Meal total</p>
-          <p className="num text-sm font-semibold text-ink">
+        <div
+          style={{
+            borderRadius: "var(--r-panel)",
+            border: "1px solid var(--border)",
+            background: "var(--surface)",
+            padding: "12px 16px",
+          }}
+        >
+          <p className="field-label">Meal total</p>
+          <p className="meal-preview">
             {totals
-              ? `${totals.calories} kcal · P ${totals.protein}g · C ${totals.carbs}g · F ${totals.fat}g`
-              : "—"}
+              ? `${totals.calories} kcal · P ${totals.protein} g · C ${totals.carbs} g · F ${totals.fat} g`
+              : "Add grams to at least one ingredient to see the meal total."}
           </p>
         </div>
 
-        <FormActions submitLabel={meal ? "Save changes" : "Create meal"} saving={saving} cancelTo="/manage" />
+        <FormActions
+          submitLabel={meal ? "Save changes" : "Create meal"}
+          saving={saving}
+          cancelTo="/manage"
+        />
       </form>
     </ModalPage>
   );

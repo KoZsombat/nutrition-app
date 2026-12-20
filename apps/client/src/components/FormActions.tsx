@@ -6,21 +6,17 @@ type FormActionsProps = {
   cancelTo: string;
 };
 
-// Primary submit + cancel pill buttons at the bottom of the old forms
 export default function FormActions({ submitLabel, saving, cancelTo }: FormActionsProps) {
   return (
-    <div className="flex gap-2 sm:gap-3">
+    <div className="flex flex-col gap-2 sm:flex-row">
       <button
         type="submit"
         disabled={saving}
-        className="flex-1 px-4 py-3 rounded-full bg-leaf-500 hover:bg-leaf-600 text-white font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+        className="btn btn-primary flex-1"
       >
         {saving ? "Saving…" : submitLabel}
       </button>
-      <Link
-        to={cancelTo}
-        className="flex-1 px-4 py-3 rounded-full border border-line text-center text-ink-2 font-semibold bg-surface hover:bg-leaf-50 transition-all"
-      >
+      <Link to={cancelTo} className="btn btn-secondary flex-1">
         Cancel
       </Link>
     </div>

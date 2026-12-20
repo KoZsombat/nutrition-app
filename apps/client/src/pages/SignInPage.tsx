@@ -50,7 +50,7 @@ export default function SignInPage() {
       footer={
         <>
           Don&apos;t have an account?{" "}
-          <Link to="/sign-up" className="font-medium text-leaf-600 hover:underline">
+          <Link to="/sign-up" className="link">
             Sign up
           </Link>
         </>
@@ -77,10 +77,7 @@ export default function SignInPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <Link
-            to="/forgot-password"
-            className="mt-1 inline-block text-sm text-leaf-600 hover:underline"
-          >
+          <Link to="/forgot-password" className="link" style={{ display: "inline-block", marginTop: 6, fontSize: "var(--fs-14)" }}>
             Forgot password?
           </Link>
         </div>

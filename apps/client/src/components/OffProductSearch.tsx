@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LuScanLine, LuSearch } from "react-icons/lu";
 import { errorText } from "../hooks/useAsync";
 import * as api from "../lib/api";
 import type { OffProduct } from "../lib/types";
@@ -55,14 +56,18 @@ export default function OffProductSearch({ onSelect }: OffProductSearchProps) {
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-cream p-4 sm:p-5">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-ink-2">Search food database</span>
+    <div className="import-box">
+      <div className="row-between">
+        <span className="field-label" id="food-database-label">
+          Food database and barcode
+        </span>
         <button
           type="button"
           onClick={() => setScannerOpen((open) => !open)}
-          className="rounded-full border border-leaf-200 bg-surface px-3 py-1.5 text-xs font-semibold text-leaf-700 transition-colors hover:bg-leaf-50 cursor-pointer"
+          className="btn btn-secondary btn-small"
+          aria-expanded={scannerOpen}
         >
+          <LuScanLine size={16} aria-hidden="true" />
           {scannerOpen ? "Close scanner" : "Scan barcode"}
         </button>
       </div>
@@ -79,59 +84,64 @@ export default function OffProductSearch({ onSelect }: OffProductSearchProps) {
         />
       ) : (
         <>
-          <label htmlFor="off-search" className="sr-only">
-            Search food database
-          </label>
-          <input
-            id="off-search"
-            type="search"
-            placeholder="e.g. greek yogurt, oat flakes"
-            autoComplete="off"
-            className="field bg-surface text-sm"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="search-wrap">
+            <LuSearch className="search-icon" size={16} aria-hidden="true" />
+            <input
+              id="off-search"
+              type="search"
+              aria-label="Search food database"
+              placeholder="e.g. greek yogurt, oat flakes"
+              autoComplete="off"
+              className="field field--search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
 
           {state.status === "loading" && (
-            <div className="flex justify-center py-5">
-              <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-line border-t-leaf-500" />
+            <div style={{ display: "flex", justifyContent: "center", padding: "12px 0" }}>
+              <div className="spinner" role="status" aria-label="Searching products" />
             </div>
           )}
 
-          {state.status === "error" && (
-            <p className="mt-3 text-sm text-danger-fg">{state.error}</p>
-          )}
+          {state.status === "error" && <p className="field-error">{state.error}</p>}
 
           {state.status === "done" && state.products.length === 0 && (
-            <p className="py-5 text-center text-sm text-muted">
-              No products with full nutrition data found
-            </p>
+            <p className="helper">No products with full nutrition data found.</p>
           )}
 
           {state.status === "done" && state.products.length > 0 && (
             <ul
               role="listbox"
               aria-label="Search results"
-              className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1"
+              className="meal-rows"
+              style={{ maxHeight: 280, overflowY: "auto" }}
             >
-              {state.products.map((p) => {
-                const isSelected = selected === p.code;
+              {state.products.map((product) => {
+                const isSelected = selected === product.code;
                 return (
-                  <li key={p.code} role="option" aria-selected={isSelected}>
+                  <li key={product.code} role="option" aria-selected={isSelected}>
                     <button
                       type="button"
-                      onClick={() => select(p)}
-                      className={`w-full rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                      onClick={() => select(product)}
+                      className="option"
+                      style={
                         isSelected
-                          ? "border-leaf-500 bg-leaf-50"
-                          : "border-line bg-surface hover:border-leaf-300"
-                      }`}
+                          ? { borderColor: "var(--main)", background: "var(--main-subtle)" }
+                          : undefined
+                      }
                     >
-                      <p className="truncate text-sm font-medium text-ink">{p.name}</p>
-                      {p.brand && <p className="truncate text-xs text-muted">{p.brand}</p>}
-                      <p className="num mt-1 text-[11px] text-muted">
-                        {p.calories} kcal · P {p.protein} · C {p.carbs} · F {p.fat} / 100g
-                      </p>
+                      <span className="option-copy">
+                        <span className="option-name">{product.name}</span>
+                        {product.brand && (
+                          <span className="option-macros">{product.brand}</span>
+                        )}
+                        <span className="option-macros num">
+                          {product.calories} kcal · P {product.protein} · C {product.carbs} · F{" "}
+                          {product.fat} / 100 g
+                        </span>
+                      </span>
+                      {isSelected && <span className="pill pill--done">Selected</span>}
                     </button>
                   </li>
                 );
@@ -141,14 +151,9 @@ export default function OffProductSearch({ onSelect }: OffProductSearchProps) {
         </>
       )}
 
-      <p className="mt-3 text-[11px] text-muted">
+      <p className="helper">
         Data:{" "}
-        <a
-          href="https://world.openfoodfacts.org"
-          target="_blank"
-          rel="noreferrer"
-          className="underline hover:text-ink-2"
-        >
+        <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer" className="link">
           Open Food Facts
         </a>
         ,{" "}
@@ -156,7 +161,7 @@ export default function OffProductSearch({ onSelect }: OffProductSearchProps) {
           href="https://opendatacommons.org/licenses/odbl/1-0/"
           target="_blank"
           rel="noreferrer"
-          className="underline hover:text-ink-2"
+          className="link"
         >
           ODbL
         </a>

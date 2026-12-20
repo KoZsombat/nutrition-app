@@ -217,8 +217,8 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
         )}
       </div>
 
-      {cameraError && <p className="text-sm text-danger-fg">{cameraError}</p>}
-      {lookupError && <p className="text-sm text-danger-fg">{lookupError}</p>}
+      {cameraError && <p className="field-error">{cameraError}</p>}
+      {lookupError && <p className="field-error">{lookupError}</p>}
 
       <div className="flex gap-2">
         <label htmlFor="barcode-manual" className="sr-only">
@@ -229,7 +229,7 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
           inputMode="numeric"
           autoComplete="off"
           placeholder="or type the barcode"
-          className="field bg-surface text-sm"
+          className="field"
           value={manual}
           onChange={(e) => setManual(e.target.value.replace(/\D/g, "").slice(0, 14))}
           onKeyDown={(e) => {
@@ -243,26 +243,18 @@ export default function BarcodeScanner({ onDetected, onClose }: BarcodeScannerPr
           type="button"
           disabled={busy}
           onClick={() => void lookup(manual)}
-          className="shrink-0 rounded-full bg-leaf-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-leaf-600 disabled:opacity-60 cursor-pointer"
+          className="btn btn-primary btn-small"
         >
           Look up
         </button>
       </div>
-      {manualError && <p className="text-sm text-danger-fg">{manualError}</p>}
+      {manualError && <p className="field-error">{manualError}</p>}
 
       <div className="flex justify-between gap-2">
-        <button
-          type="button"
-          onClick={rescan}
-          className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-2 transition-colors hover:bg-leaf-50 cursor-pointer"
-        >
+        <button type="button" onClick={rescan} className="btn btn-secondary btn-small">
           Scan again
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-2 transition-colors hover:bg-leaf-50 cursor-pointer"
-        >
+        <button type="button" onClick={onClose} className="btn btn-secondary btn-small">
           Cancel
         </button>
       </div>

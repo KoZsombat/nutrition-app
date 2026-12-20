@@ -1,19 +1,20 @@
 // The blocking script in index.html applies the theme before first paint;
 // these helpers read and change it afterwards. No context needed.
 
-export type Theme = "light" | "dark";
+export type Theme = "night" | "meadow";
 
 export function getTheme(): Theme {
-  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+  return document.documentElement.classList.contains("dark") ? "night" : "meadow";
 }
 
 export function setTheme(theme: Theme) {
-  document.documentElement.classList.toggle("dark", theme === "dark");
+  const dark = theme === "night";
+  document.documentElement.classList.toggle("dark", dark);
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#0f1512" : "#1fa55c");
+    ?.setAttribute("content", dark ? "#0d0f0e" : "#f6f4ec");
   try {
-    localStorage.setItem("theme", theme);
+    localStorage.setItem("theme", dark ? "dark" : "light");
   } catch {
     // Storage can be unavailable (private mode); the theme still applies for this visit
   }

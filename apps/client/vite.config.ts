@@ -22,12 +22,12 @@ export default defineConfig({
       manifest: {
         name: "Nutrition App",
         short_name: "Nutrition App",
-        description: "Track meals, macros, water and creatine",
-        start_url: "/",
+        description: "Track meals, macros, water, creatine and your streak",
+        start_url: "/home",
         display: "standalone",
         orientation: "portrait",
-        theme_color: "#1fa55c",
-        background_color: "#fbfaf5",
+        theme_color: "#0d0f0e",
+        background_color: "#0d0f0e",
         icons: [
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
@@ -36,6 +36,26 @@ export default defineConfig({
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
+          },
+        ],
+        shortcuts: [
+          {
+            name: "Add meal",
+            short_name: "Add meal",
+            url: "/append",
+            icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+          },
+          {
+            name: "Widgets",
+            short_name: "Widgets",
+            url: "/widgets",
+            icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
+          },
+          {
+            name: "History",
+            short_name: "History",
+            url: "/history",
+            icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
           },
         ],
       },
