@@ -254,6 +254,29 @@ describe("offline outbox", () => {
     expect(cached?.consumed).toEqual([]);
   });
 
+  it("fails safe when cancelling a queued add times out", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    await seedLoad();
+    const temp = await logConsumed("u1", 7);
+    expect(await pendingCount("u1")).toBe(1);
+
+    const deleteSpy = vi
+      .spyOn(fakeDb.outbox, "delete")
+      .mockImplementation(() => new Promise<void>(() => {}));
+    vi.useFakeTimers();
+    const rejection = expect(unlogConsumed("u1", temp.id, 7)).rejects.toThrow(
+      OFFLINE_STORAGE_ERROR,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(801);
+    await rejection;
+
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+    expect(await pendingCount("u1")).toBe(1);
+    const cached = await cacheGet<LoadData>(CACHE_KEYS.load("u1"));
+    expect(cached?.consumed.map((item) => item.id)).toEqual([temp.id]);
+  });
+
   it("settles for the latest queued absolute water value", async () => {
     vi.stubGlobal("navigator", { onLine: false });
     await seedIntake();

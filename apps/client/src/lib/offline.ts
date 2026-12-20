@@ -326,7 +326,15 @@ export async function unlogConsumed(
       .reverse()
       .find((op) => op.kind === "addConsumed" && op.payload.tempId === id);
     if (add?.id !== undefined) {
-      await withTimeout(db.outbox.delete(add.id), 800, undefined);
+      const deleted = await withTimeout(
+        db.outbox.delete(add.id).then(
+          () => true,
+          () => false,
+        ),
+        800,
+        false,
+      );
+      if (!deleted) throw new Error(OFFLINE_STORAGE_ERROR);
       emit(OUTBOX_EVENT);
     } else if (mealId !== undefined && load) {
       // The add already synced; the screen still held the temp id. Remove the
