@@ -13,7 +13,7 @@ A full-stack nutrition tracker for logging meals, hitting your macro and water g
 - Saves reusable ingredients and meals, and lets you log one-off meals that don't clutter your library
 - Keeps a recipe book with photos, ingredients and steps, and imports recipes from a web page or cooking video into the same editable form
 - Signs you in with email and password (with email verification) or Google
-- Runs as an installable PWA with Night (dark) and Meadow (light) themes, live in-app widgets for Today, water, streak and the week, and home-screen shortcuts to Add meal, Widgets and History
+- Runs as an installable PWA with Night (dark) and Meadow (light) themes, live in-app widgets for Today, water, streak and the week, and home-screen shortcuts to Add meal, Widgets and History (the PWA install gives an app icon and shortcuts only; native home-screen widgets require the Android or iOS app below)
 - Packages as a Capacitor Android app with real home-screen widgets (Today, Water, Streak, This week): resizable 2×2 / 4×2 tiles in Night or Meadow that update from the app, re-render from the saved snapshot every 30 minutes, reset Today and water on a new day, and open the app when tapped
 - Keeps a local copy in IndexedDB (Dexie): reads render offline, and logging or removing meals, water and creatine queues and syncs when you're back online
 
@@ -70,7 +70,11 @@ Client checks: `cd apps/client && npm run lint && npm test && npm run build` (Vi
 
 ## Android app and native widgets
 
-The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app. Widgets live in the launcher picker under **Nutrition App**.
+The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app.
+
+### Installing on Android
+
+Download the debug APK from the [Android release](https://github.com/KoZsombat/nutrition-app/releases/tag/android-v1), or build it yourself:
 
 ```sh
 cd apps/client
@@ -80,9 +84,11 @@ VITE_API_URL=https://your-api-host npm run android:apk
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`VITE_API_URL` must point at the deployed API (the WebView origin is `https://localhost`, not the API host). Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
+The APK is a debug-signed sideload build, not a Play Store release. On the phone, open the downloaded APK and allow installation from that source. `VITE_API_URL` must point at the deployed API (the WebView origin is `https://localhost`, not the API host). Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
 
-iOS is scaffolded (`ios/App`): a Capacitor app (`dev.kozsombat.nutrition`, iOS 17+) plus a `NutritionWidgets` WidgetKit extension (iOS 17+) wired to the same four widgets and the same App Group / JSON snapshot contract as Android, including the day keys used for date rollover and rest-day rendering. The extension and Capacitor plugin sources pass syntax checks, but the Xcode project has not been compiled or run on a simulator here (no Xcode iOS SDK on this machine). `npm run ios:sync` updates web assets; then open `apps/client/ios/App/App.xcodeproj` in Xcode, set the signing team for both targets (the App Group `group.dev.kozsombat.nutrition` must exist in the team's account), build, and add a widget from the iOS home-screen widget gallery. The app's Widgets page shows the same instructions when **Add to Home Screen** is pressed on iPhone.
+### iOS status
+
+The iOS app is scaffolded (`ios/App`): a Capacitor app (`dev.kozsombat.nutrition`, iOS 17+) plus a `NutritionWidgets` WidgetKit extension (iOS 17+) wired to the same four widgets and the same App Group / JSON snapshot contract as Android, including the day keys used for date rollover and rest-day rendering. The extension and Capacitor plugin sources pass syntax checks, but the Xcode project has not been compiled or run on a simulator here (no Xcode iOS SDK on this machine), and it is not included as a downloadable release: iOS builds must be signed, so installing on a phone requires Xcode with a signing team (and TestFlight/App Store distribution needs an Apple Developer Program membership). `npm run ios:sync` updates web assets; open `apps/client/ios/App/App.xcodeproj` in Xcode, set the signing team for both targets (the App Group `group.dev.kozsombat.nutrition` must exist in the team's account), build to the phone, and add a widget from the iOS home-screen widget gallery. The app's Widgets page shows the gallery steps on iOS.
 
 ## Under the hood
 
