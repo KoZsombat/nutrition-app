@@ -18,7 +18,7 @@ import {
   writeRestDays,
   writeWidgetSize,
 } from "../progress";
-import { parseNumber, resolveWaterGoal } from "../utils";
+import { groupByDay, parseNumber, resolveWaterGoal } from "../utils";
 import type { HistoryEntry } from "../types";
 
 const localDate = (year: number, monthIndex: number, day: number) =>
@@ -223,6 +223,16 @@ describe("device-local preferences", () => {
 });
 
 describe("shared helpers", () => {
+  it("groups history by the shared local day key", () => {
+    const morning = entry(localDate(2026, 11, 20), 300);
+    const evening = { ...entry(localDate(2026, 11, 20), 500), id: 2 };
+    const grouped = groupByDay([morning, evening, entry(localDate(2026, 11, 19), 700)]);
+    expect(grouped.map((day) => [day.date, day.calories])).toEqual([
+      ["2026-12-20", 800],
+      ["2026-12-19", 700],
+    ]);
+  });
+
   it("falls back to 2 L when the water goal is zero or negative", () => {
     expect(resolveWaterGoal(0)).toBe(2);
     expect(resolveWaterGoal(-1)).toBe(2);
