@@ -81,6 +81,8 @@ export const getProfile = (userId: string) =>
   request<Profile>(`/user/${userId}`);
 export const updateProfile = (userId: string, data: ProfileUpdate) =>
   request<Profile>(`/user/${userId}`, "PUT", data);
+export const deleteAllData = (userId: string) =>
+  request<null>(`/user/${userId}/data`, "DELETE");
 
 // Foods
 export const createFood = (userId: string, data: FoodInput) =>

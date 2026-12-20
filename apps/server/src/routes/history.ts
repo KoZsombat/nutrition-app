@@ -1,8 +1,9 @@
 import express from "express";
-import { and, asc, desc, eq, lt } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { computeDayTotals } from "../lib/day-totals.js";
+import { clearHistoryOutsideStreak } from "../lib/history.js";
 import {
   creatineIntake,
   eatenHistory,
@@ -101,42 +102,8 @@ historyRouter.post("/save-day", async (req, res) => {
   return res.status(201).json(created);
 });
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const dayIndex = (date: Date) => Math.floor(date.getTime() / DAY_MS);
-
 historyRouter.delete("/", async (req, res) => {
   const { id } = res.locals.auth.user;
-
-  const entries = await db
-    .select({ date: eatenHistory.date })
-    .from(eatenHistory)
-    .where(eq(eatenHistory.userId, id))
-    .orderBy(desc(eatenHistory.date));
-
-  const [newest, ...rest] = entries;
-  if (!newest) return res.sendStatus(204);
-
-  const today = dayIndex(new Date());
-  let streakStart: Date | null = null;
-
-  if (today - dayIndex(newest.date) <= 1) {
-    streakStart = newest.date;
-    for (const entry of rest) {
-      if (dayIndex(streakStart) - dayIndex(entry.date) > 1) break;
-      streakStart = entry.date;
-    }
-  }
-
-  await db
-    .delete(eatenHistory)
-    .where(
-      streakStart
-        ? and(
-            eq(eatenHistory.userId, id),
-            lt(eatenHistory.date, new Date(dayIndex(streakStart) * DAY_MS)),
-          )
-        : eq(eatenHistory.userId, id),
-    );
-
+  await clearHistoryOutsideStreak(db, id);
   return res.sendStatus(204);
 });

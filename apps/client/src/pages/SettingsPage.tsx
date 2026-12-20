@@ -248,17 +248,7 @@ function SettingsContent({
             : "Waiting changes couldn't sync yet. Try again in a moment.",
         );
       }
-      const [freshLoad, freshRecipes] = await Promise.all([
-        api.load(userId),
-        api.listRecipes(userId),
-      ]);
-      await Promise.all(freshLoad.meals.map((meal) => api.deleteMeal(userId, meal.id)));
-      await Promise.all(freshLoad.foods.map((food) => api.deleteFood(userId, food.id)));
-      await Promise.all(freshRecipes.map((recipe) => api.deleteRecipe(userId, recipe.id)));
-      await api.clearConsumed(userId);
-      await api.setWater(userId, 0);
-      await api.setCreatine(userId, false);
-      await api.clearHistory(userId);
+      await api.deleteAllData(userId);
       await clearUserLocalData(userId);
       setDeleteOpen(false);
       toast.show("App data deleted");
