@@ -9,10 +9,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import dev.kozsombat.nutrition.widgets.StreakWidgetProvider;
-import dev.kozsombat.nutrition.widgets.TodayWidgetProvider;
-import dev.kozsombat.nutrition.widgets.WaterWidgetProvider;
-import dev.kozsombat.nutrition.widgets.WeekWidgetProvider;
+import dev.kozsombat.nutrition.widgets.WidgetCatalog;
 import dev.kozsombat.nutrition.widgets.WidgetStore;
 import dev.kozsombat.nutrition.widgets.WidgetUpdater;
 
@@ -34,28 +31,12 @@ public class NativeWidgetsPlugin extends Plugin {
     @PluginMethod
     public void pinWidget(PluginCall call) {
         String type = call.getString("type", "today");
-        if (type == null) {
-            call.reject("type is required");
-            return;
-        }
-
         Class<?> providerClass;
-        switch (type) {
-            case "today":
-                providerClass = TodayWidgetProvider.class;
-                break;
-            case "water":
-                providerClass = WaterWidgetProvider.class;
-                break;
-            case "streak":
-                providerClass = StreakWidgetProvider.class;
-                break;
-            case "week":
-                providerClass = WeekWidgetProvider.class;
-                break;
-            default:
-                call.reject("unknown widget type: " + type);
-                return;
+        try {
+            providerClass = WidgetCatalog.providerClass(type);
+        } catch (IllegalArgumentException e) {
+            call.reject(e.getMessage());
+            return;
         }
 
         Context context = getContext();

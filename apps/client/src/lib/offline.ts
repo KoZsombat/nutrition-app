@@ -272,22 +272,35 @@ function scheduleSync(userId: string) {
 // Optimistic local mutations for Today (work online and offline)
 // ---------------------------------------------------------------------------
 
-const QUEUE_TIMEOUT_MS = 2000;
+export const QUEUE_TIMEOUT_MS = 2000;
 
-async function queueWithinTimeout(
+export const OFFLINE_STORAGE_ERROR =
+  "Offline storage isn't responding on this device. Reconnect and try again.";
+
+// Resolves "rejected" only when IndexedDB explicitly refused the write, so
+// callers can safely fall back to a direct API call online. A timeout means
+// the write may still land, so it throws instead of racing a second add.
+async function queueWithTimeout(
   userId: string,
   kind: OutboxKind,
   payload: OutboxPayload,
-): Promise<boolean> {
-  return withTimeout(
-    queueOp(userId, kind, payload).then(() => true),
-    QUEUE_TIMEOUT_MS,
-    false,
+): Promise<"queued" | "rejected"> {
+  const attempt = queueOp(userId, kind, payload).then(
+    () => "queued" as const,
+    () => "rejected" as const,
   );
+  const outcome = await withTimeout<"queued" | "rejected" | "timeout">(
+    attempt,
+    QUEUE_TIMEOUT_MS,
+    "timeout",
+  );
+  if (outcome === "timeout") {
+    // The op may still be written and replayed on the next flush; never send
+    // the same mutation directly as well.
+    throw new Error(OFFLINE_STORAGE_ERROR);
+  }
+  return outcome;
 }
-
-const OFFLINE_STORAGE_ERROR =
-  "Offline storage isn't responding on this device. Reconnect and try again.";
 
 export async function logConsumed(userId: string, mealId: number): Promise<Consumed> {
   const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -295,8 +308,8 @@ export async function logConsumed(userId: string, mealId: number): Promise<Consu
   const key = CACHE_KEYS.load(userId);
   const load = await cacheGet<LoadData>(key);
 
-  const queued = await queueWithinTimeout(userId, "addConsumed", { mealId, tempId });
-  if (!queued) {
+  const queued = await queueWithTimeout(userId, "addConsumed", { mealId, tempId });
+  if (queued === "rejected") {
     // Storage can't queue (blocked/unavailable): online goes straight to the API
     if (!isOnline()) throw new Error(OFFLINE_STORAGE_ERROR);
     const created = await api.addConsumed(userId, mealId);
@@ -339,8 +352,8 @@ export async function unlogConsumed(
     }
   } else {
     const removedRow = load?.consumed.find((item) => String(item.id) === id) ?? null;
-    const queued = await queueWithinTimeout(userId, "removeConsumed", { consumedId });
-    if (!queued) {
+    const queued = await queueWithTimeout(userId, "removeConsumed", { consumedId });
+    if (queued === "rejected") {
       if (!isOnline()) throw new Error(OFFLINE_STORAGE_ERROR);
       await api.removeConsumed(userId, Number(consumedId));
       if (load) {
@@ -365,8 +378,8 @@ export async function unlogConsumed(
 
 export async function setWaterLocal(userId: string, liters: number): Promise<Intake | null> {
   const key = CACHE_KEYS.intake(userId);
-  const queued = await queueWithinTimeout(userId, "setWater", { liters });
-  if (!queued) {
+  const queued = await queueWithTimeout(userId, "setWater", { liters });
+  if (queued === "rejected") {
     if (!isOnline()) throw new Error(OFFLINE_STORAGE_ERROR);
     const water = await api.setWater(userId, liters);
     const intake = await cacheGet<Intake>(key);
@@ -383,8 +396,8 @@ export async function setWaterLocal(userId: string, liters: number): Promise<Int
 
 export async function setCreatineLocal(userId: string, done: boolean): Promise<Intake | null> {
   const key = CACHE_KEYS.intake(userId);
-  const queued = await queueWithinTimeout(userId, "setCreatine", { done });
-  if (!queued) {
+  const queued = await queueWithTimeout(userId, "setCreatine", { done });
+  if (queued === "rejected") {
     if (!isOnline()) throw new Error(OFFLINE_STORAGE_ERROR);
     const creatine = await api.setCreatine(userId, done);
     const intake = await cacheGet<Intake>(key);

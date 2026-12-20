@@ -27,7 +27,7 @@ import {
   type WidgetSize,
   type WidgetSizes,
 } from "../lib/progress";
-import { dayMacros } from "../lib/utils";
+import { dayMacros, resolveWaterGoal } from "../lib/utils";
 
 const BOTTLE_LITERS = 0.25;
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -242,7 +242,7 @@ export default function WidgetsPage() {
   const resting = restDays.includes(dayKey(now));
 
   const water = intake.water.liters;
-  const waterGoal = goals.waterGoal > 0 ? goals.waterGoal : 2;
+  const waterGoal = resolveWaterGoal(goals.waterGoal);
   const bottles = Math.max(0, Math.round(water / BOTTLE_LITERS));
   const goalBottles = clamp(Math.round(waterGoal / BOTTLE_LITERS), 1, 12);
 

@@ -42,7 +42,7 @@ import {
   weekProgress,
 } from "../lib/progress";
 import type { Consumed, Goals, Meal } from "../lib/types";
-import { byId, dayMacros, mealMacros, roundMacros } from "../lib/utils";
+import { byId, dayMacros, mealMacros, resolveWaterGoal, roundMacros } from "../lib/utils";
 
 const BOTTLE_LITERS = 0.25;
 const MEAL_TINTS = ["meal-tile--1", "meal-tile--2", "meal-tile--3"];
@@ -153,7 +153,7 @@ export default function HomePage() {
   const goals: Goals = profile.nut_values;
   const consumed = loadData.consumed;
   const water = intake.water.liters;
-  const waterGoal = goals.waterGoal > 0 ? goals.waterGoal : 2;
+  const waterGoal = resolveWaterGoal(goals.waterGoal);
   const hasCalorieGoal = goals.calories > 0;
   const percent = hasCalorieGoal ? (totals.calories / goals.calories) * 100 : 0;
   const clampedPercent = clamp(percent, 0, 100);

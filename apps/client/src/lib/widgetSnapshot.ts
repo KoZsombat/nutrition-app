@@ -1,7 +1,7 @@
 import type { HistoryEntry, Intake, LoadData, Profile } from "./types";
 import { dayKey, streakWithRest, weekProgress } from "./progress";
 import { getTheme, type Theme } from "./theme";
-import { dayMacros } from "./utils";
+import { dayMacros, resolveWaterGoal } from "./utils";
 
 export type WidgetSnapshot = {
   version: 1;
@@ -21,8 +21,11 @@ export type WidgetSnapshot = {
   resting: boolean;
   weekLogged: number;
   weekGoal: number;
-  weekDays: { letter: string; status: string }[];
+  weekDays: { key: string; letter: string; status: string }[];
   mealsCount: number;
+  dayKey: string;
+  restDays: string[];
+  savedDays: string[];
 };
 
 type SnapshotInput = {
@@ -48,6 +51,8 @@ export function buildWidgetSnapshot({
   const totals = dayMacros(loadData.consumed, loadData.meals, loadData.foods);
   const goals = profile.nut_values;
   const progress = weekProgress(history, restDays, now);
+  const todayKey = dayKey(now);
+  const savedDays = [...new Set(history.map((entry) => dayKey(entry.date)))].sort();
 
   return {
     version: 1,
@@ -62,12 +67,19 @@ export function buildWidgetSnapshot({
     fat: totals.fat,
     fatGoal: goals.fat,
     water: intake.water.liters,
-    waterGoal: goals.waterGoal > 0 ? goals.waterGoal : 2,
+    waterGoal: resolveWaterGoal(goals.waterGoal),
     streak: streakWithRest(history, restDays, now),
-    resting: restDays.includes(dayKey(now)),
+    resting: restDays.includes(todayKey),
     weekLogged: progress.logged,
     weekGoal: progress.goal,
-    weekDays: progress.days.map((day) => ({ letter: day.letter, status: day.status })),
+    weekDays: progress.days.map((day) => ({
+      key: day.key,
+      letter: day.letter,
+      status: day.status,
+    })),
     mealsCount: loadData.consumed.length,
+    dayKey: todayKey,
+    restDays: [...new Set(restDays)].sort(),
+    savedDays,
   };
 }

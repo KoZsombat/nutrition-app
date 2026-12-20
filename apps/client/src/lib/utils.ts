@@ -57,6 +57,12 @@ export function dayMacros(
   return roundMacros(total);
 }
 
+export const DEFAULT_WATER_GOAL = 2;
+
+export function resolveWaterGoal(goal: number): number {
+  return goal > 0 ? goal : DEFAULT_WATER_GOAL;
+}
+
 // Accepts "1,5" as well as "1.5"; returns NaN for anything else
 export function parseNumber(value: string) {
   const trimmed = value.trim().replace(",", ".");

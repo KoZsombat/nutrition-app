@@ -19,7 +19,7 @@ import { errorText } from "../hooks/useAsync";
 import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
-import { signOut } from "../lib/auth";
+import { beginLogout, finishLogout } from "../lib/logout";
 import {
   CACHE_KEYS,
   cacheGet,
@@ -133,6 +133,7 @@ function SettingsContent({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutPending, setLogoutPending] = useState<number | null>(null);
 
   function changeTheme(next: Theme) {
     setTheme(next);
@@ -290,12 +291,29 @@ function SettingsContent({
     setLoggingOut(true);
     setDataError(null);
     try {
-      if (isOnline() && online) await ensureSynced(userId).catch(() => undefined);
-      await signOut();
-      await clearUserCache(userId);
+      const result = await beginLogout(userId, isOnline() && online);
+      if (!result.done) {
+        setLogoutPending(result.pending);
+        return;
+      }
       navigate("/sign-in", { replace: true });
     } catch (e) {
       setDataError(`Couldn't log out: ${errorText(e)}`);
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  async function handleDiscardAndLogout() {
+    setLoggingOut(true);
+    setDataError(null);
+    try {
+      await finishLogout(userId);
+      setLogoutPending(null);
+      navigate("/sign-in", { replace: true });
+    } catch (e) {
+      setDataError(`Couldn't log out: ${errorText(e)}`);
+    } finally {
       setLoggingOut(false);
     }
   }
@@ -469,6 +487,23 @@ function SettingsContent({
           {loggingOut ? "Logging out…" : "Log out"}
         </button>
       </section>
+
+      <ConfirmDialog
+        open={logoutPending !== null}
+        title="Log out with unsynced changes?"
+        description={`${logoutPending ?? 0} ${
+          logoutPending === 1 ? "change hasn't" : "changes haven't"
+        } synced yet. Logging out now discards ${
+          logoutPending === 1 ? "it" : "them"
+        } from this device.`}
+        confirmLabel="Log out and discard"
+        tone="danger"
+        busy={loggingOut}
+        onConfirm={() => void handleDiscardAndLogout()}
+        onClose={() => {
+          if (!loggingOut) setLogoutPending(null);
+        }}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

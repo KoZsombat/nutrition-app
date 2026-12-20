@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.Bundle;
 import android.widget.RemoteViews;
+import java.util.Map;
 
 /** Re-renders every pinned home-screen widget from the stored snapshot. */
 public final class WidgetUpdater {
@@ -12,10 +13,9 @@ public final class WidgetUpdater {
 
     public static void updateAll(Context context) {
         WidgetSnapshot snapshot = WidgetStore.read(context);
-        updateProvider(context, TodayWidgetProvider.class, WidgetRenderer.TYPE_TODAY, snapshot);
-        updateProvider(context, WaterWidgetProvider.class, WidgetRenderer.TYPE_WATER, snapshot);
-        updateProvider(context, StreakWidgetProvider.class, WidgetRenderer.TYPE_STREAK, snapshot);
-        updateProvider(context, WeekWidgetProvider.class, WidgetRenderer.TYPE_WEEK, snapshot);
+        for (Map.Entry<String, Class<?>> entry : WidgetCatalog.providers().entrySet()) {
+            updateProvider(context, entry.getValue(), entry.getKey(), snapshot);
+        }
     }
 
     public static void updateProvider(

@@ -136,15 +136,27 @@ struct WeekDotsView: View {
             ForEach(Array(days.enumerated()), id: \.offset) { _, day in
                 let done = day.status == "done"
                 let draft = day.status == "draft"
+                let rest = day.status == "rest"
+                let missed = day.status == "missed"
                 ZStack {
                     if done {
                         Circle().fill(palette.main)
+                    } else if rest {
+                        Circle().fill(palette.muted.opacity(0.55))
                     } else {
-                        Circle().stroke(draft ? palette.main : palette.text.opacity(0.22), lineWidth: draft ? 2 : 1.5)
+                        Circle().stroke(
+                            draft ? palette.main : palette.text.opacity(missed ? 0.4 : 0.18),
+                            lineWidth: draft ? 2 : 1.5
+                        )
                     }
                     Text(day.letter)
                         .font(.system(size: compact ? 8 : 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(done ? palette.onMain : (draft ? palette.main : palette.text))
+                        .foregroundStyle(
+                            done ? palette.onMain :
+                                (draft ? palette.main :
+                                    (missed ? palette.text.opacity(0.7) :
+                                        (rest ? palette.text : palette.text.opacity(0.5))))
+                        )
                 }
                 .frame(width: compact ? 14 : 18, height: compact ? 14 : 18)
             }

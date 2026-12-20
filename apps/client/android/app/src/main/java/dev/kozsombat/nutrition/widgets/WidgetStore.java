@@ -22,6 +22,6 @@ public final class WidgetStore {
             String theme = WidgetSnapshot.THEME_NIGHT;
             return WidgetSnapshot.empty(theme);
         }
-        return WidgetSnapshot.fromJson(raw);
+        return WidgetSnapshot.fromJson(raw).forToday();
     }
 }
