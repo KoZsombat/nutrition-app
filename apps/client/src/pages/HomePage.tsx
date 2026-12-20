@@ -31,7 +31,7 @@ import {
 } from "../lib/offline";
 import { formatLongDate } from "../lib/progress";
 import type { Consumed, Meal } from "../lib/types";
-import { byId, mealMacros, roundMacros } from "../lib/utils";
+import { byId, clamp, mealMacros, roundMacros } from "../lib/utils";
 const MEAL_TINTS = ["meal-tile--1", "meal-tile--2", "meal-tile--3"];
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -41,8 +41,6 @@ function greeting(hour: number) {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
-
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 type SaveError = { title: string; copy: string; canRetry: boolean };
 
@@ -238,9 +236,12 @@ export default function HomePage() {
       void historyQuery.reload();
     } catch (e) {
       setConfirmOpen(false);
+      void loadQuery.reload();
+      void intakeQuery.reload();
+      void historyQuery.reload();
       setSaveError({
         title: "Couldn't save the day",
-        copy: `${errorText(e)} Nothing was saved; your day is still here. Retry to save it.`,
+        copy: `${errorText(e)} Today was refreshed from the server. If nothing changed, your day is still here; retry to save it.`,
         canRetry: true,
       });
     } finally {

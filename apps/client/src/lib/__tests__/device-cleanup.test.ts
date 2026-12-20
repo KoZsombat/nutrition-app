@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   cacheDelete: vi.fn(),
@@ -31,6 +31,7 @@ vi.mock("../nativeWidgets", () => ({
 }));
 
 import { clearAllLocalData, clearUserLocalData } from "../device-cleanup";
+import { OUTBOX_EVENT } from "../app-events";
 
 describe("device cleanup", () => {
   beforeEach(() => {
@@ -38,6 +39,11 @@ describe("device cleanup", () => {
     for (const mock of [mocks.cacheDelete, mocks.cacheClear, mocks.outboxDelete, mocks.outboxClear, mocks.clearNativeWidgetSnapshot]) {
       mock.mockResolvedValue(undefined);
     }
+    vi.stubGlobal("window", new EventTarget());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("clears one user's cache, outbox, preferences and widget snapshot", async () => {
@@ -51,8 +57,21 @@ describe("device cleanup", () => {
     expect(mocks.clearNativeWidgetSnapshot).toHaveBeenCalledOnce();
   });
 
+  it("notifies listeners after clearing the outbox", async () => {
+    const events = new EventTarget();
+    const listener = vi.fn();
+    events.addEventListener(OUTBOX_EVENT, listener);
+    vi.stubGlobal("window", events);
+
+    await clearUserLocalData("u1");
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   it("clears every local copy and preference after session expiry", async () => {
+    const listener = vi.fn();
+    window.addEventListener(OUTBOX_EVENT, listener);
     await clearAllLocalData();
+    expect(listener).toHaveBeenCalledOnce();
     expect(mocks.cacheClear).toHaveBeenCalledOnce();
     expect(mocks.outboxClear).toHaveBeenCalledOnce();
     expect(mocks.cacheDelete).not.toHaveBeenCalled();

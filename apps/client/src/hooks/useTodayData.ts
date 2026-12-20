@@ -10,7 +10,7 @@ import {
   weekProgress,
 } from "../lib/progress";
 import type { Goals } from "../lib/types";
-import { dayMacros, resolveWaterGoal } from "../lib/utils";
+import { clamp, dayMacros, resolveWaterGoal } from "../lib/utils";
 import { buildWidgetSnapshot } from "../lib/widgetSnapshot";
 import { useCachedQuery } from "./useCachedQuery";
 import { useTheme } from "./useTheme";
@@ -77,7 +77,7 @@ export function useTodayData(userId: string) {
   const water = intake?.water.liters ?? 0;
   const waterGoal = resolveWaterGoal(goals.waterGoal);
   const bottles = Math.max(0, Math.round(water / BOTTLE_LITERS));
-  const goalBottles = Math.max(1, Math.min(12, Math.round(waterGoal / BOTTLE_LITERS)));
+  const goalBottles = clamp(Math.round(waterGoal / BOTTLE_LITERS), 1, 12);
   const loadError = loadQuery.error ?? profileQuery.error ?? intakeQuery.error;
   const refreshError = loadError ?? historyQuery.error;
 

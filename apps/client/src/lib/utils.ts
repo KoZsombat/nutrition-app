@@ -58,6 +58,9 @@ export function dayMacros(
   return roundMacros(total);
 }
 
+export const clamp = (value: number, low: number, high: number) =>
+  Math.max(low, Math.min(high, value));
+
 export const DEFAULT_WATER_GOAL = 2;
 
 export function resolveWaterGoal(goal: number): number {

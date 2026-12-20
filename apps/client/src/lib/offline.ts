@@ -1,7 +1,10 @@
 import * as api from "./api";
 import { ApiError } from "./api";
+import { OUTBOX_EVENT, SYNCED_EVENT } from "./app-events";
 import { db, type OutboxKind, type OutboxOp, type OutboxPayload } from "./db";
 import type { Consumed, Intake, LoadData } from "./types";
+
+export { OUTBOX_EVENT, SYNCED_EVENT };
 
 // IndexedDB cache keys (one cached copy of every read endpoint per user)
 export const CACHE_KEYS = {
@@ -12,9 +15,6 @@ export const CACHE_KEYS = {
   recipes: (userId: string) => `recipes:${userId}`,
   recipe: (userId: string, id: number) => `recipe:${userId}:${id}`,
 };
-
-export const OUTBOX_EVENT = "pip:outbox";
-export const SYNCED_EVENT = "pip:synced";
 
 export type FlushResult = { ok: boolean; remaining: number; error: string | null };
 
@@ -326,15 +326,35 @@ export async function unlogConsumed(
       .reverse()
       .find((op) => op.kind === "addConsumed" && op.payload.tempId === id);
     if (add?.id !== undefined) {
-      const deleted = await withTimeout(
-        db.outbox.delete(add.id).then(
-          () => true,
-          () => false,
-        ),
-        800,
-        false,
+      const deletePromise = db.outbox.delete(add.id).then(
+        () => true,
+        () => false,
       );
-      if (!deleted) throw new Error(OFFLINE_STORAGE_ERROR);
+      const deleted = await withTimeout(deletePromise, QUEUE_TIMEOUT_MS, false);
+      if (!deleted) {
+        // The delete may still land later; restore the queued add if it does
+        // so the cancelled meal cannot disappear from the queue by accident.
+        void deletePromise.then(async (removed) => {
+          if (!removed) return;
+          const remaining = await pendingOps(userId);
+          const stillQueued = remaining.some(
+            (op) => op.kind === "addConsumed" && op.payload.tempId === id,
+          );
+          if (stillQueued) return;
+          try {
+            await db.outbox.add({
+              userId,
+              kind: "addConsumed",
+              payload: add.payload,
+              createdAt: add.createdAt,
+            });
+            emit(OUTBOX_EVENT);
+          } catch {
+            // Storage is still unavailable; the caller already saw the error
+          }
+        });
+        throw new Error(OFFLINE_STORAGE_ERROR);
+      }
       emit(OUTBOX_EVENT);
     } else if (mealId !== undefined && load) {
       // The add already synced; the screen still held the temp id. Remove the

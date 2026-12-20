@@ -2,8 +2,6 @@ import type { NextFunction, Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../lib/auth.js";
 
-export { requireSelf } from "../lib/require-self.js";
-
 export type AuthSession = typeof auth.$Infer.Session;
 
 declare global {

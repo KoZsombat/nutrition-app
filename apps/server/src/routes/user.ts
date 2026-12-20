@@ -3,16 +3,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/index.js";
 import { user } from "../db/schemas/auth-schema.js";
-import {
-  creatineIntake,
-  eatenMeal,
-  food,
-  meal,
-  recipe,
-  waterIntake,
-} from "../db/schemas/nutrition-schema.js";
 import { nutValues } from "../db/schemas/user-schema.js";
-import { clearHistoryOutsideStreak } from "../lib/history.js";
+import { deleteAllUserData } from "../lib/delete-all.js";
 
 export const userRouter = express.Router();
 
@@ -49,23 +41,7 @@ userRouter.get("/", async (req, res) => {
 // preserving account, goals and the current history run.
 userRouter.delete("/data", async (req, res) => {
   const { id } = res.locals.auth.user;
-
-  await db.transaction(async (tx) => {
-    await tx.delete(recipe).where(eq(recipe.userId, id));
-    await tx.delete(meal).where(eq(meal.userId, id));
-    await tx.delete(food).where(eq(food.userId, id));
-    await tx.delete(eatenMeal).where(eq(eatenMeal.userId, id));
-    await tx
-      .insert(waterIntake)
-      .values({ userId: id, liters: 0 })
-      .onConflictDoUpdate({ target: waterIntake.userId, set: { liters: 0 } });
-    await tx
-      .insert(creatineIntake)
-      .values({ userId: id, done: false })
-      .onConflictDoUpdate({ target: creatineIntake.userId, set: { done: false } });
-    await clearHistoryOutsideStreak(tx, id);
-  });
-
+  await deleteAllUserData(db, id);
   return res.sendStatus(204);
 });
 

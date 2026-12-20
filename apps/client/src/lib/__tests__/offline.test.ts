@@ -268,13 +268,44 @@ describe("offline outbox", () => {
       OFFLINE_STORAGE_ERROR,
     );
     await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(801);
+    await vi.advanceTimersByTimeAsync(QUEUE_TIMEOUT_MS + 1);
     await rejection;
 
     expect(deleteSpy).toHaveBeenCalledTimes(1);
     expect(await pendingCount("u1")).toBe(1);
     const cached = await cacheGet<LoadData>(CACHE_KEYS.load("u1"));
     expect(cached?.consumed.map((item) => item.id)).toEqual([temp.id]);
+  });
+
+  it("restores the queued add if a timed-out cancel delete lands later", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    await seedLoad();
+    const temp = await logConsumed("u1", 7);
+    const originalDelete = fakeDb.outbox.delete;
+    let release: (() => void) | undefined;
+    vi.spyOn(fakeDb.outbox, "delete").mockImplementation(async (id: number) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return originalDelete(id);
+    });
+    vi.useFakeTimers();
+
+    const rejection = expect(unlogConsumed("u1", temp.id, 7)).rejects.toThrow(
+      OFFLINE_STORAGE_ERROR,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(QUEUE_TIMEOUT_MS + 1);
+    await rejection;
+
+    release?.();
+    await vi.advanceTimersByTimeAsync(10);
+    const ops = await pendingOps("u1");
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({
+      kind: "addConsumed",
+      payload: { mealId: 7, tempId: temp.id },
+    });
   });
 
   it("settles for the latest queued absolute water value", async () => {

@@ -20,6 +20,9 @@ test("isPrivateAddress blocks private, reserved and mapped addresses", () => {
     "10.1.2.3",
     "172.16.0.1",
     "192.168.1.1",
+    "192.31.196.1",
+    "192.52.193.1",
+    "192.175.48.1",
     "169.254.169.254",
     "100.64.0.1",
     "0.0.0.0",
@@ -34,6 +37,8 @@ test("isPrivateAddress blocks private, reserved and mapped addresses", () => {
     "::ffff:a9fe:a9fe",
     "64:ff9b::7f00:1",
     "2002::1",
+    "2001:2::1",
+    "3fff::1",
   ];
   for (const address of blocked) {
     assert.equal(isPrivateAddress(address), true, address);
@@ -135,22 +140,26 @@ test("pinnedRequest dials the checked address and keeps the original Host", asyn
 });
 
 test("fetchPage re-checks redirect targets before requesting them", async () => {
-  const requested: string[] = [];
-  const lookupFn = lookupReturning([{ address: "93.184.216.34", family: 4 }]);
+  for (const location of [
+    "http://127.0.0.1/secret",
+    "http://localhost/secret",
+    "http://[::ffff:7f00:1]/secret",
+  ]) {
+    const requested: string[] = [];
+    const lookupFn = lookupReturning([{ address: "93.184.216.34", family: 4 }]);
 
-  await assert.rejects(
-    () =>
-      fetchPage(new URL("https://recipes.example/start"), {
-        lookup: lookupFn,
-        request: async (url) => {
-          requested.push(url.toString());
-          return new Response(null, {
-            status: 302,
-            headers: { location: "http://127.0.0.1/secret" },
-          });
-        },
-      }),
-    (error) => error instanceof RecipeImportError && error.status === 400,
-  );
-  assert.deepEqual(requested, ["https://recipes.example/start"]);
+    await assert.rejects(
+      () =>
+        fetchPage(new URL("https://recipes.example/start"), {
+          lookup: lookupFn,
+          request: async (url) => {
+            requested.push(url.toString());
+            return new Response(null, { status: 302, headers: { location } });
+          },
+        }),
+      (error) => error instanceof RecipeImportError && error.status === 400,
+      location,
+    );
+    assert.deepEqual(requested, ["https://recipes.example/start"], location);
+  }
 });

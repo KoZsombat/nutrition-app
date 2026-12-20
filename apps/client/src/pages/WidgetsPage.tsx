@@ -6,9 +6,9 @@ import Pip from "../components/StreakBand";
 import { useTodayData } from "../hooks/useTodayData";
 import { useUserId } from "../hooks/useUserId";
 import { useWidgetActions } from "../hooks/useWidgetActions";
+import { clamp } from "../lib/utils";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 export default function WidgetsPage() {
   const userId = useUserId();
