@@ -141,6 +141,8 @@ export const getHistory = (userId: string) =>
   request<HistoryEntry[]>(`/history/${userId}`);
 export const addHistory = (userId: string, macros: Macros) =>
   request<HistoryEntry>(`/history/${userId}`, "POST", macros);
+export const saveDay = (userId: string) =>
+  request<HistoryEntry>(`/history/${userId}/save-day`, "POST");
 export const clearHistory = (userId: string) =>
   request<null>(`/history/${userId}`, "DELETE");
 

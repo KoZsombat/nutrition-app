@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LuCheck,
@@ -83,7 +83,6 @@ export default function HomePage() {
   const [waterBusy, setWaterBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<SaveError | null>(null);
-  const savedDayRef = useRef<string | null>(null);
 
   const loadData = loadQuery.data;
   const profile = profileQuery.data;
@@ -266,7 +265,6 @@ export default function HomePage() {
     }
     setFinishing(true);
     setSaveError(null);
-    let savedTotals: string | null = null;
     try {
       const synced = await ensureSynced(userId);
       if (!synced.ok) {
@@ -276,16 +274,8 @@ export default function HomePage() {
             : "Pending changes haven't synced yet.",
         );
       }
-      // Only send the history entry once, even if a later reset step failed
-      savedTotals = JSON.stringify(totals);
-      if (savedDayRef.current !== savedTotals) {
-        await api.addHistory(userId, totals);
-        savedDayRef.current = savedTotals;
-      }
-      await api.clearConsumed(userId);
-      await api.setWater(userId, 0);
-      await api.setCreatine(userId, false);
-      savedDayRef.current = null;
+      // Server computes today's totals and resets Today in one transaction
+      await api.saveDay(userId);
       loadQuery.setData((prev) => (prev ? { ...prev, consumed: [] } : prev));
       intakeQuery.setData({ water: { liters: 0 }, creatine: { done: false } });
       setConfirmOpen(false);
@@ -300,12 +290,9 @@ export default function HomePage() {
       void historyQuery.reload();
     } catch (e) {
       setConfirmOpen(false);
-      const totalsSaved = savedTotals !== null && savedDayRef.current === savedTotals;
       setSaveError({
-        title: totalsSaved ? "Day totals saved, reset didn't finish" : "Couldn't save the day",
-        copy: totalsSaved
-          ? `${errorText(e)} Retry to finish resetting today without saving the day again.`
-          : `${errorText(e)} Nothing was saved; your day is still here. Retry to save it.`,
+        title: "Couldn't save the day",
+        copy: `${errorText(e)} Nothing was saved; your day is still here. Retry to save it.`,
         canRetry: true,
       });
     } finally {
