@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_WIDGET_SIZES,
+  clearAllDevicePreferences,
+  clearUserPreferences,
   dayKey,
   dayLetter,
   parseRestDays,
@@ -148,6 +150,20 @@ describe("device-local preferences", () => {
     return {
       getItem: (key: string) => data.get(key) ?? null,
       setItem: (key: string, value: string) => void data.set(key, value),
+      removeItem: (key: string) => void data.delete(key),
+    };
+  }
+
+  function iterableStorage() {
+    const data = new Map<string, string>();
+    return {
+      get length() {
+        return data.size;
+      },
+      key: (index: number) => [...data.keys()][index] ?? null,
+      removeItem: (key: string) => void data.delete(key),
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
     };
   }
 
@@ -177,6 +193,32 @@ describe("device-local preferences", () => {
       week: "small",
     });
     expect(readWidgetSizes("u1", storage).week).toBe("small");
+  });
+
+  it("clears one user's rest-day and widget-size keys", () => {
+    const storage = memoryStorage();
+    writeRestDays("u1", ["2026-12-20"], storage);
+    writeWidgetSize("u1", "week", "small", storage);
+    writeRestDays("u2", ["2026-12-21"], storage);
+
+    clearUserPreferences("u1", storage);
+    expect(readRestDays("u1", storage)).toEqual([]);
+    expect(readWidgetSizes("u1", storage)).toEqual(DEFAULT_WIDGET_SIZES);
+    expect(readRestDays("u2", storage)).toEqual(["2026-12-21"]);
+  });
+
+  it("clears all device rest-day and widget-size keys only", () => {
+    const storage = iterableStorage();
+    writeRestDays("u1", ["2026-12-20"], storage);
+    writeWidgetSize("u1", "week", "small", storage);
+    storage.setItem("pip:session", "{}");
+    storage.setItem("theme", "dark");
+
+    clearAllDevicePreferences(storage);
+    expect(readRestDays("u1", storage)).toEqual([]);
+    expect(readWidgetSizes("u1", storage)).toEqual(DEFAULT_WIDGET_SIZES);
+    expect(storage.getItem("pip:session")).toBe("{}");
+    expect(storage.getItem("theme")).toBe("dark");
   });
 });
 

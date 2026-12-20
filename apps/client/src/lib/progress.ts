@@ -19,7 +19,10 @@ export type WeekChart = { days: WeekChartDay[]; goalCalories: number; max: numbe
 export type WidgetKey = "today" | "water" | "streak" | "week";
 export type WidgetSize = "small" | "medium";
 export type WidgetSizes = Record<WidgetKey, WidgetSize>;
-export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+export type StorageLike = Pick<Storage, "getItem" | "setItem"> & {
+  removeItem?: (key: string) => void;
+};
+export type KeyIterableStorage = Pick<Storage, "length" | "key" | "removeItem">;
 
 export const DEFAULT_WIDGET_SIZES: WidgetSizes = {
   today: "small",
@@ -186,6 +189,45 @@ function resolveStorage(storage?: StorageLike | null): StorageLike | null {
 
 export const restStorageKey = (userId: string) => `pip:rest:${userId}`;
 export const widgetStorageKey = (userId: string) => `pip:widgets:${userId}`;
+
+export function clearUserPreferences(userId: string, storage?: StorageLike | null): void {
+  const target = resolveStorage(storage);
+  if (!target?.removeItem) return;
+  try {
+    target.removeItem(restStorageKey(userId));
+    target.removeItem(widgetStorageKey(userId));
+  } catch {
+    // Storage unavailable
+  }
+}
+
+export function clearAllDevicePreferences(
+  storage?: KeyIterableStorage | null,
+): void {
+  let target: KeyIterableStorage | null;
+  if (storage !== undefined) {
+    target = storage;
+  } else {
+    try {
+      target = typeof localStorage !== "undefined" ? localStorage : null;
+    } catch {
+      target = null;
+    }
+  }
+  if (!target) return;
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < target.length; index++) {
+      const key = target.key(index);
+      if (key && (key.startsWith("pip:rest:") || key.startsWith("pip:widgets:"))) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) target.removeItem(key);
+  } catch {
+    // Storage unavailable
+  }
+}
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

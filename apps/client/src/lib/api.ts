@@ -1,4 +1,5 @@
 import { API_URL, signOut } from "./auth";
+import { clearAllLocalData } from "./device-cleanup";
 import { clearCachedSession } from "./session-cache";
 import type {
   Consumed,
@@ -58,8 +59,10 @@ async function request<T>(
     try {
       await signOut();
     } catch {
-      clearCachedSession();
+      // Session is already invalid; local cleanup below still runs
     }
+    clearCachedSession();
+    await clearAllLocalData();
     window.location.href = "/sign-in";
     throw new ApiError(401, "Session expired");
   }

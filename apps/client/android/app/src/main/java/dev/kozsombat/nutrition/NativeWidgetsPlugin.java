@@ -29,6 +29,13 @@ public class NativeWidgetsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void clearSnapshot(PluginCall call) {
+        WidgetStore.clear(getContext());
+        WidgetUpdater.updateAll(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
     public void pinWidget(PluginCall call) {
         String type = call.getString("type", "today");
         Class<?> providerClass;

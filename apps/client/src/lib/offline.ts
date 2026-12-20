@@ -82,20 +82,6 @@ export async function cacheRemove(key: string): Promise<void> {
   }
 }
 
-export async function clearUserCache(userId: string): Promise<void> {
-  try {
-    await db.cache.where("userId").equals(userId).delete();
-  } catch {
-    // ignore
-  }
-  try {
-    await db.outbox.where("userId").equals(userId).delete();
-  } catch {
-    // ignore
-  }
-  emit(OUTBOX_EVENT);
-}
-
 // ---------------------------------------------------------------------------
 // Outbox: Today's mutations queue while offline and replay in order when online
 // ---------------------------------------------------------------------------

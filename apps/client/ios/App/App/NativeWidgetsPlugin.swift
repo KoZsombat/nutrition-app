@@ -7,7 +7,8 @@ public class NativeWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "NativeWidgetsPlugin"
     public let jsName = "NativeWidgets"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "setSnapshot", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearSnapshot", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func setSnapshot(_ call: CAPPluginCall) {
@@ -17,6 +18,12 @@ public class NativeWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let defaults = UserDefaults(suiteName: WidgetSnapshot.suiteName)
         defaults?.set(snapshot, forKey: WidgetSnapshot.storageKey)
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
+    }
+
+    @objc func clearSnapshot(_ call: CAPPluginCall) {
+        UserDefaults(suiteName: WidgetSnapshot.suiteName)?.removeObject(forKey: WidgetSnapshot.storageKey)
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }

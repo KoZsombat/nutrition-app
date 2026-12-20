@@ -13,6 +13,7 @@ export type NativePlatform = "android" | "ios" | "web";
 type NativeWidgetsPlugin = {
   setSnapshot(options: { snapshot: string }): Promise<void>;
   pinWidget(options: { type: WidgetKey }): Promise<{ supported?: boolean; requested?: boolean }>;
+  clearSnapshot(): Promise<void>;
 };
 
 let pluginPromise: Promise<NativeWidgetsPlugin> | null = null;
@@ -51,6 +52,18 @@ export async function pushNativeWidgetSnapshot(snapshot: WidgetSnapshot): Promis
     await plugin.setSnapshot({ snapshot: JSON.stringify(snapshot) });
   } catch {
     // Native bridge unavailable; the in-app Widgets board still works
+  }
+}
+
+// Removes the stored snapshot and redraws empty native widgets. No-op in the
+// browser / PWA.
+export async function clearNativeWidgetSnapshot(): Promise<void> {
+  if (typeof window === "undefined" || !window.Capacitor?.isNativePlatform?.()) return;
+  try {
+    const plugin = await getNativeWidgets();
+    await plugin.clearSnapshot();
+  } catch {
+    // Native bridge unavailable; nothing else to clear
   }
 }
 

@@ -1,6 +1,7 @@
 import { signOut } from "./auth";
+import { clearUserLocalData } from "./device-cleanup";
 import { clearCachedSession } from "./session-cache";
-import { clearUserCache, ensureSynced, pendingCount } from "./offline";
+import { ensureSynced, isOnline, pendingCount } from "./offline";
 
 export type BeginLogoutResult = { done: true } | { done: false; pending: number };
 
@@ -17,10 +18,14 @@ export async function beginLogout(userId: string, online: boolean): Promise<Begi
 // Clears local data, then signs out; an offline/server failure still clears
 // the cached session so logout works without a connection.
 export async function finishLogout(userId: string): Promise<void> {
-  try {
-    await signOut();
-  } catch {
+  if (isOnline()) {
+    try {
+      await signOut();
+    } catch {
+      clearCachedSession();
+    }
+  } else {
     clearCachedSession();
   }
-  await clearUserCache(userId);
+  await clearUserLocalData(userId);
 }

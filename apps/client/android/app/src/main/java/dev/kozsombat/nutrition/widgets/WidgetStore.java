@@ -15,6 +15,11 @@ public final class WidgetStore {
         prefs.edit().putString(KEY_SNAPSHOT, json).apply();
     }
 
+    public static void clear(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().remove(KEY_SNAPSHOT).apply();
+    }
+
     public static WidgetSnapshot read(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(KEY_SNAPSHOT, null);

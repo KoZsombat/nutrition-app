@@ -19,21 +19,10 @@ import { errorText } from "../hooks/useAsync";
 import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
+import { clearUserLocalData } from "../lib/device-cleanup";
 import { beginLogout, finishLogout } from "../lib/logout";
-import {
-  CACHE_KEYS,
-  cacheGet,
-  clearUserCache,
-  ensureSynced,
-  isOnline,
-} from "../lib/offline";
-import {
-  dayKey,
-  readRestDays,
-  readWidgetSizes,
-  widgetStorageKey,
-  writeRestDays,
-} from "../lib/progress";
+import { CACHE_KEYS, cacheGet, ensureSynced, isOnline } from "../lib/offline";
+import { dayKey, readRestDays, readWidgetSizes } from "../lib/progress";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import type { HistoryEntry, Intake, LoadData, Profile, Recipe } from "../lib/types";
 import { parseNumber } from "../lib/utils";
@@ -270,13 +259,7 @@ function SettingsContent({
       await api.setWater(userId, 0);
       await api.setCreatine(userId, false);
       await api.clearHistory(userId);
-      await clearUserCache(userId);
-      writeRestDays(userId, []);
-      try {
-        localStorage.removeItem(widgetStorageKey(userId));
-      } catch {
-        // storage unavailable
-      }
+      await clearUserLocalData(userId);
       setDeleteOpen(false);
       toast.show("App data deleted");
     } catch (e) {
