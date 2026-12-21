@@ -79,6 +79,8 @@ describe("native widget contract parity", () => {
       ["colorGround", "--canvas-ground"],
       ["colorBorder", "--border"],
       ["colorSceneSun", "--scene-sun"],
+      ["colorSun", "--sun"],
+      ["colorCanvasL1", "--canvas-l1"],
       ["colorLeafLight", "--canvas-leaf-light"],
       ["colorLeafDeep", "--canvas-leaf-deep"],
       ["colorHill2", "--canvas-l2"],

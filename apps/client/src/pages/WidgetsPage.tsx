@@ -1,8 +1,10 @@
-import { LuTriangleAlert } from "react-icons/lu";
+import { LuCheck, LuTriangleAlert } from "react-icons/lu";
 import ConfirmDialog from "../components/ConfirmDialog";
 import InlineError from "../components/InlineError";
+import ProgressRing from "../components/ProgressRing";
 import ScreenSkeleton from "../components/ScreenSkeleton";
 import WidgetShell from "../components/widgets/WidgetShell";
+import { WidgetSceneToday } from "../components/widgets/WidgetScene";
 import Pip from "../components/StreakBand";
 import { useTodayData } from "../hooks/useTodayData";
 import { useUserId } from "../hooks/useUserId";
@@ -58,10 +60,13 @@ export default function WidgetsPage() {
   }
 
   const macros = [
-    { label: "P", name: "protein", current: totals.protein, goal: goals.protein, bar: "bar-protein" },
-    { label: "C", name: "carbs", current: totals.carbs, goal: goals.carbs, bar: "bar-carbs" },
-    { label: "F", name: "fat", current: totals.fat, goal: goals.fat, bar: "bar-fat" },
+    { label: "Protein", name: "protein", current: totals.protein, goal: goals.protein, bar: "bar-protein" },
+    { label: "Carbs", name: "carbs", current: totals.carbs, goal: goals.carbs, bar: "bar-carbs" },
+    { label: "Fat", name: "fat", current: totals.fat, goal: goals.fat, bar: "bar-fat" },
   ];
+  const hasCalorieGoal = goals.calories > 0;
+  const caloriePercent = hasCalorieGoal ? (totals.calories / goals.calories) * 100 : 0;
+  const overGoal = caloriePercent > 100;
   const macroLabel = `Macros: protein ${Math.round(totals.protein)} of ${Math.round(
     goals.protein,
   )} grams, carbs ${Math.round(totals.carbs)} of ${Math.round(goals.carbs)} grams, fat ${Math.round(
@@ -114,35 +119,60 @@ export default function WidgetsPage() {
           size={sizes.today}
           onSize={handleSize}
           onAdd={canAdd ? () => void handleAdd("today") : undefined}
+          variant="today"
+          scene={<WidgetSceneToday wide={sizes.today === "medium"} />}
         >
-          <div className="w-main">
-            <p className="widget-label">Today</p>
-            <p className="widget-big">
-              <span>{fmt(totals.calories)}</span>
-              <span className="unit">kcal</span>
-            </p>
-            <p className="widget-sub">
-              {goals.calories > 0 ? `of ${fmt(goals.calories)} kcal goal` : "No daily goal set"}
-            </p>
-          </div>
-          <div className="widget-macros" role="img" aria-label={macroLabel}>
-            {macros.map((macro) => (
-              <div className="w-macro" key={macro.label}>
-                <span className="w-macro-label" aria-hidden="true">
-                  {macro.label}
-                </span>
-                <span className="w-bar" aria-hidden="true">
-                  <span
-                    className={macro.bar}
-                    style={{
-                      transform: `scaleX(${
-                        macro.goal > 0 ? clamp(macro.current / macro.goal, 0, 1) : 0
-                      })`,
-                    }}
-                  />
-                </span>
+          <div className="today-board">
+            <div className="today-top">
+              <ProgressRing
+                percent={caloriePercent}
+                label={`${Math.round(totals.calories)} of ${Math.round(
+                  goals.calories,
+                )} kcal: ${Math.round(caloriePercent)}%`}
+              />
+              <div className="today-num">
+                <p className="today-kcal">
+                  <span>{fmt(totals.calories)}</span>
+                  <span className="unit"> kcal</span>
+                </p>
+                <p className="today-goal">
+                  {hasCalorieGoal ? `of ${fmt(goals.calories)} kcal goal` : "No daily goal set"}
+                </p>
+                {hasCalorieGoal && (
+                  <span className={`today-chip${overGoal ? " today-chip--over" : ""}`}>
+                    {overGoal ? (
+                      <LuTriangleAlert size={11} aria-hidden="true" />
+                    ) : (
+                      <LuCheck size={11} aria-hidden="true" />
+                    )}
+                    {overGoal ? "Over goal" : "On track"}
+                  </span>
+                )}
               </div>
-            ))}
+            </div>
+            <div className="today-macros" role="img" aria-label={macroLabel}>
+              {macros.map((macro) => (
+                <div className="today-macro" key={macro.label}>
+                  <span className="today-macro-label" aria-hidden="true">
+                    {macro.label}
+                  </span>
+                  <span className="today-macro-val" aria-hidden="true">
+                    <strong>{Math.round(macro.current)}</strong>/
+                    {macro.goal > 0 ? Math.round(macro.goal) : "—"} g
+                  </span>
+                  <span className="today-macro-bar" aria-hidden="true">
+                    <span
+                      className={macro.bar}
+                      style={{
+                        transform: `scaleX(${
+                          macro.goal > 0 ? clamp(macro.current / macro.goal, 0, 1) : 0
+                        })`,
+                      }}
+                    />
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </WidgetShell>
 

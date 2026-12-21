@@ -20,54 +20,70 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:gravity="top"
+            android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/widget_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/inter_semibold"
-                android:includeFontPadding="false"
-                android:textSize="12sp" />
+            <ImageView
+                android:id="@+id/widget_ring"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="8dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/widget_big"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:autoSizeMaxTextSize="20sp"
+                        android:autoSizeMinTextSize="12sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="@font/jetbrains_mono_semibold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textSize="20sp" />
+
+                    <TextView
+                        android:id="@+id/widget_unit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="2dp"
+                        android:fontFamily="@font/inter_medium"
+                        android:includeFontPadding="false"
+                        android:textSize="10sp" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/widget_big"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/widget_sub"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:autoSizeMaxTextSize="24sp"
-                    android:autoSizeMinTextSize="14sp"
-                    android:autoSizeTextType="uniform"
-                    android:fontFamily="@font/jetbrains_mono_semibold"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/inter_regular"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:textSize="24sp" />
+                    android:textSize="10sp" />
 
-                <TextView
-                    android:id="@+id/widget_unit"
+                <ImageView
+                    android:id="@+id/widget_chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="2dp"
-                    android:fontFamily="@font/inter_medium"
-                    android:includeFontPadding="false"
-                    android:textSize="12sp" />
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitStart"
+                    android:visibility="gone" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/widget_sub"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:fontFamily="@font/inter_regular"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -80,81 +96,108 @@
             android:id="@+id/widget_bottom"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/widget_p_label"
-                    android:layout_width="12dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/inter_regular"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/widget_p_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:fontFamily="@font/jetbrains_mono_semibold"
                     android:includeFontPadding="false"
-                    android:text="P"
-                    android:textSize="12sp" />
+                    android:maxLines="1"
+                    android:textSize="8sp" />
 
                 <ImageView
                     android:id="@+id/widget_p_bar"
-                    android:layout_width="0dp"
-                    android:layout_height="4dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="2dp"
                     android:importantForAccessibility="no"
                     android:scaleType="fitXY" />
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/widget_c_label"
-                    android:layout_width="12dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/inter_regular"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/widget_c_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:fontFamily="@font/jetbrains_mono_semibold"
                     android:includeFontPadding="false"
-                    android:text="C"
-                    android:textSize="12sp" />
+                    android:maxLines="1"
+                    android:textSize="8sp" />
 
                 <ImageView
                     android:id="@+id/widget_c_bar"
-                    android:layout_width="0dp"
-                    android:layout_height="4dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="2dp"
                     android:importantForAccessibility="no"
                     android:scaleType="fitXY" />
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/widget_f_label"
-                    android:layout_width="12dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/inter_regular"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textSize="9sp" />
+
+                <TextView
+                    android:id="@+id/widget_f_value"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:fontFamily="@font/jetbrains_mono_semibold"
                     android:includeFontPadding="false"
-                    android:text="F"
-                    android:textSize="12sp" />
+                    android:maxLines="1"
+                    android:textSize="8sp" />
 
                 <ImageView
                     android:id="@+id/widget_f_bar"
-                    android:layout_width="0dp"
-                    android:layout_height="4dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:layout_marginTop="2dp"
                     android:importantForAccessibility="no"
                     android:scaleType="fitXY" />
             </LinearLayout>

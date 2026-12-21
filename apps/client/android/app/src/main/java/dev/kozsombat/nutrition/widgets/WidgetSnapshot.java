@@ -407,6 +407,14 @@ public final class WidgetSnapshot {
         return Color.parseColor(isMeadow() ? "#FBFAF5" : "#F6F4EC");
     }
 
+    public int colorSun() {
+        return Color.parseColor(isMeadow() ? "#A96A12" : "#F0B44C");
+    }
+
+    public int colorCanvasL1() {
+        return Color.parseColor(isMeadow() ? "#D4F3DF" : "#113524");
+    }
+
     public int colorSceneSun() {
         return Color.parseColor(isMeadow() ? "#FFCF5C" : "#184A5B");
     }

@@ -8,6 +8,8 @@ type WidgetShellProps = {
   size: WidgetSize;
   onSize: (key: WidgetKey, size: WidgetSize) => void;
   onAdd?: () => void;
+  variant?: "today";
+  scene?: ReactNode;
   children: ReactNode;
 };
 
@@ -17,16 +19,20 @@ export default function WidgetShell({
   size,
   onSize,
   onAdd,
+  variant,
+  scene,
   children,
 }: WidgetShellProps) {
   const wide = size === "medium";
   return (
     <div className={`widget-col${wide ? " widget-col--wide" : ""}`}>
       <section
-        className={`widget ${wide ? "widget--wide" : "widget--small"}`}
+        className={`widget ${wide ? "widget--wide" : "widget--small"}${
+          variant === "today" ? " widget--today" : ""
+        }`}
         aria-label={`${name} widget, ${wide ? "medium" : "small"}`}
       >
-        <WidgetScene />
+        {scene ?? <WidgetScene />}
         {children}
       </section>
       <div className="widget-controls" role="group" aria-label={`${name} widget size`}>
