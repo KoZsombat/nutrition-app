@@ -1,0 +1,33 @@
+# Serves the built PWA and proxies /api to the server container.
+# SITE_ADDRESS is a hostname (automatic HTTPS) or ":80" behind a tunnel/proxy that handles TLS.
+{
+	servers {
+		# Trust forwarded client IPs only from private networks (a tunnel or LAN proxy)
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-IP X-Forwarded-For
+	}
+}
+
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy server:3000 {
+			# Pass exactly one hop: the real client IP (used for rate limiting)
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Hashed build assets never change; everything else must revalidate
+	# so new deploys (and the service worker) are picked up
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@revalidate not path /assets/* /api/*
+	header @revalidate Cache-Control "no-cache"
+}
