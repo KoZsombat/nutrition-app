@@ -1,4 +1,5 @@
 import { API_URL, signOut } from "./auth";
+import { clearCachedSession } from "./session-cache";
 import type {
   Consumed,
   Food,
@@ -54,7 +55,11 @@ async function request<T>(
   });
 
   if (res.status === 401) {
-    await signOut();
+    try {
+      await signOut();
+    } catch {
+      clearCachedSession();
+    }
     window.location.href = "/sign-in";
     throw new ApiError(401, "Session expired");
   }

@@ -1,9 +1,9 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { useSession } from "../lib/auth";
+import { useAppSession } from "../lib/session";
 import Spinner from "./Spinner";
 
 export default function RequireAuth() {
-  const { data: session, isPending } = useSession();
+  const { session, isPending } = useAppSession();
   const location = useLocation();
 
   if (isPending) return <Spinner />;

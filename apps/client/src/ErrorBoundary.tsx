@@ -18,16 +18,13 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 p-4 text-center">
-        <p>Something went wrong.</p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="min-h-11 rounded-lg border border-line bg-surface px-4 text-ink"
-        >
+      <main className="state-error-card" style={{ margin: "0 auto" }}>
+        <h2>This screen hit a problem</h2>
+        <p>Reload to try again. Nothing was changed on the server.</p>
+        <button type="button" onClick={() => window.location.reload()} className="btn btn-primary">
           Reload
         </button>
-      </div>
+      </main>
     );
   }
 }

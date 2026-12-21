@@ -46,16 +46,16 @@ export default function GoogleButton() {
 
   return (
     <>
-      <div className="my-6 flex items-center gap-3 text-xs uppercase text-muted">
-        <span className="h-px flex-1 bg-line" />
-        or
-        <span className="h-px flex-1 bg-line" />
+      <div className="flex items-center gap-3">
+        <span className="helper" style={{ height: 1, flex: 1, background: "var(--border)" }} />
+        <span className="helper">or</span>
+        <span className="helper" style={{ height: 1, flex: 1, background: "var(--border)" }} />
       </div>
       <button
         type="button"
         onClick={handleClick}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 font-medium text-ink-2 transition hover:bg-leaf-50 disabled:opacity-60"
+        className="btn btn-secondary w-full"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
           <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
@@ -65,7 +65,7 @@ export default function GoogleButton() {
         </svg>
         Continue with Google
       </button>
-      {error && <p className="mt-2 text-sm text-danger-fg">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
     </>
   );
 }

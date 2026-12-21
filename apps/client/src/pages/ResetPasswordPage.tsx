@@ -20,7 +20,7 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   const signInLink = (
-    <Link to="/sign-in" className="font-medium text-leaf-600 hover:underline">
+    <Link to="/sign-in" className="link">
       Back to sign in
     </Link>
   );
@@ -30,10 +30,7 @@ export default function ResetPasswordPage() {
       <AuthLayout title="Link invalid" footer={signInLink}>
         <div className="space-y-4">
           <FormAlert>This password reset link is invalid or has expired.</FormAlert>
-          <Link
-            to="/forgot-password"
-            className="block text-center text-sm font-medium text-leaf-600 hover:underline"
-          >
+          <Link to="/forgot-password" className="link" style={{ textAlign: "center", display: "block" }}>
             Request a new link
           </Link>
         </div>
@@ -72,10 +69,7 @@ export default function ResetPasswordPage() {
           <FormAlert variant="success">
             Your password has been reset. You can now sign in with your new password.
           </FormAlert>
-          <Link
-            to="/sign-in"
-            className="block w-full rounded-lg bg-leaf-500 px-4 py-2 text-center font-medium text-white hover:bg-leaf-600"
-          >
+          <Link to="/sign-in" className="btn btn-primary w-full">
             Sign in
           </Link>
         </div>

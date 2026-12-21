@@ -1,20 +1,30 @@
-import {
-  useCallback,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-} from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { FaCamera, FaPlus, FaShareAlt, FaTimes, FaTrashAlt } from "react-icons/fa";
+import {
+  LuCamera,
+  LuImage,
+  LuLink,
+  LuPlus,
+  LuShare2,
+  LuTrash2,
+  LuTriangleAlert,
+  LuX,
+} from "react-icons/lu";
+import ConfirmDialog from "../components/ConfirmDialog";
 import FormActions from "../components/FormActions";
 import FormField from "../components/FormField";
 import ModalPage from "../components/ModalPage";
-import { errorText, useAsync } from "../hooks/useAsync";
+import ScreenSkeleton from "../components/ScreenSkeleton";
+import { useToast } from "../lib/toast";
+import { useCachedQuery } from "../hooks/useCachedQuery";
+import { errorText } from "../hooks/useAsync";
+import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { emptyRecipeForm, parseRecipeForm, type RecipeForm } from "../lib/forms";
 import { fileToImageDataUrl } from "../lib/image";
+import { CACHE_KEYS, cacheRemove, isOnline } from "../lib/offline";
 import type { Recipe } from "../lib/types";
 
 const toForm = (recipe: Recipe): RecipeForm => ({
@@ -37,22 +47,46 @@ export default function RecipePage() {
   const isNew = recipeId === null;
   const title = isNew ? "New recipe" : "Edit recipe";
 
-  const { data, error, loading } = useAsync(
-    useCallback(
-      () => (recipeId ? api.getRecipe(userId, recipeId) : Promise.resolve(null)),
-      [userId, recipeId],
-    ),
+  const { data, error, loading, reload } = useCachedQuery(
+    userId,
+    recipeId ? CACHE_KEYS.recipe(userId, recipeId) : null,
+    () => api.getRecipe(userId, recipeId!),
   );
 
   if (isNew) return <RecipeEditor userId={userId} recipe={null} title={title} />;
 
-  if (!data) {
+  if (data === undefined) {
+    if (loading && !error) {
+      return (
+        <ModalPage title={title} closeTo="/recipes" loading>
+          <ScreenSkeleton />
+        </ModalPage>
+      );
+    }
     return (
-      <ModalPage title={title} closeTo="/recipes" error={error} loading={loading} />
+      <ModalPage title={title} closeTo="/recipes">
+        <div className="state-error-card" role="alert">
+          <span className="state-error-icon" aria-hidden="true">
+            <LuTriangleAlert size={24} />
+          </span>
+          <h2>Recipe didn't load</h2>
+          <p>{error ?? "The request didn't complete. Check your connection and try again."}</p>
+          <button type="button" className="btn btn-primary" onClick={() => void reload()}>
+            Retry
+          </button>
+        </div>
+      </ModalPage>
     );
   }
 
-  return <RecipeEditor key={data.id} userId={userId} recipe={data} title={title} />;
+  return (
+    <RecipeEditor
+      key={`${data.id}:${data.updatedAt}`}
+      userId={userId}
+      recipe={data}
+      title={title}
+    />
+  );
 }
 
 function RecipeEditor({
@@ -65,11 +99,11 @@ function RecipeEditor({
   title: string;
 }) {
   const navigate = useNavigate();
+  const toast = useToast();
+  const online = useOnline();
   const [searchParams] = useSearchParams();
 
-  const [form, setForm] = useState<RecipeForm>(() =>
-    recipe ? toForm(recipe) : emptyRecipeForm,
-  );
+  const [form, setForm] = useState<RecipeForm>(() => (recipe ? toForm(recipe) : emptyRecipeForm));
   const [imageUrl, setImageUrl] = useState(() =>
     recipe?.image && !recipe.image.startsWith("data:") ? recipe.image : "",
   );
@@ -77,10 +111,12 @@ function RecipeEditor({
   const [imageBusy, setImageBusy] = useState(false);
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const preview = isImageSource(form.image) && !imageBroken ? form.image : null;
 
@@ -131,9 +167,14 @@ function RecipeEditor({
   async function handleImport() {
     const url = importUrl.trim();
     if (!url) return;
+    if (!isOnline() || !online) {
+      setImportError("Importing needs a connection. Reconnect and try again.");
+      return;
+    }
 
     setImporting(true);
     setFormError(null);
+    setImportError(null);
     setNotice(null);
     try {
       const draft = await api.importRecipe(userId, url);
@@ -151,7 +192,7 @@ function RecipeEditor({
       setImageUrl(draft.image && !draft.image.startsWith("data:") ? draft.image : "");
       setNotice(draft.warning ?? "Recipe imported. Check the details, then save.");
     } catch (error) {
-      setFormError(errorText(error));
+      setImportError(errorText(error));
     } finally {
       setImporting(false);
     }
@@ -161,6 +202,11 @@ function RecipeEditor({
     event.preventDefault();
     setFormError(null);
     setNotice(null);
+
+    if (!isOnline() || !online) {
+      setFormError("Saving recipes needs a connection. Reconnect and try again; your draft is kept.");
+      return;
+    }
 
     const parsed = parseRecipeForm(form);
     if (typeof parsed === "string") {
@@ -172,6 +218,8 @@ function RecipeEditor({
     try {
       if (recipe) await api.updateRecipe(userId, recipe.id, parsed);
       else await api.createRecipe(userId, parsed);
+      await cacheRemove(CACHE_KEYS.recipes(userId));
+      if (recipe) await cacheRemove(CACHE_KEYS.recipe(userId, recipe.id));
       navigate("/recipes");
     } catch (error) {
       setFormError(errorText(error));
@@ -181,14 +229,21 @@ function RecipeEditor({
 
   async function handleDelete() {
     if (!recipe) return;
-    if (!confirm(`Delete "${recipe.title}"?`)) return;
-
+    if (!isOnline() || !online) {
+      setDeleteOpen(false);
+      setFormError("Deleting recipes needs a connection. Reconnect and try again.");
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
       await api.deleteRecipe(userId, recipe.id);
+      await cacheRemove(CACHE_KEYS.recipes(userId));
+      await cacheRemove(CACHE_KEYS.recipe(userId, recipe.id));
+      setDeleteOpen(false);
       navigate("/recipes");
     } catch (error) {
+      setDeleteOpen(false);
       setFormError(errorText(error));
       setSaving(false);
     }
@@ -212,7 +267,7 @@ function RecipeEditor({
     if (navigator.share) {
       try {
         await navigator.share({ title: form.title.trim() || "Recipe", text });
-        setShareNote("Shared");
+        toast.show("Recipe shared");
         return;
       } catch (error) {
         // The user closed the share sheet; don't copy behind their back
@@ -231,155 +286,164 @@ function RecipeEditor({
       width="lg"
       error={formError}
       actions={
-        <button
-          type="button"
-          onClick={handleShare}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-leaf-50 text-leaf-700 text-sm font-semibold hover:bg-leaf-100 transition-colors cursor-pointer"
-        >
-          <FaShareAlt size={13} />
+        <button type="button" onClick={() => void handleShare()} className="btn btn-soft btn-small">
+          <LuShare2 size={16} aria-hidden="true" />
           Share
         </button>
       }
     >
-      <div className="mb-5 sm:mb-8 p-4 rounded-xl bg-cream border border-line">
-        <p className="text-sm font-semibold text-ink mb-2">Import from a link or video</p>
-        <p className="text-xs text-muted mb-3">
+      <div className="import-box">
+        <p className="switch-title">Import from a link or video</p>
+        <p className="helper">
           Paste a recipe page, YouTube, TikTok or other video link. We'll fill in what we can —
           everything stays editable before you save.
         </p>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="import-row">
           <input
             type="url"
             inputMode="url"
             autoFocus={searchParams.get("import") === "1"}
             placeholder="https://…"
             aria-label="Recipe or video link"
-            className="field text-sm flex-1"
+            className="field"
             value={importUrl}
             onChange={(event) => setImportUrl(event.target.value)}
           />
           <button
             type="button"
-            onClick={handleImport}
+            onClick={() => void handleImport()}
             disabled={importing || importUrl.trim() === ""}
-            className="px-4 py-2.5 rounded-full bg-leaf-500 text-white text-sm font-semibold hover:bg-leaf-600 transition-colors disabled:opacity-50 cursor-pointer"
+            className="btn btn-soft btn-small"
           >
+            <LuLink size={14} aria-hidden="true" />
             {importing ? "Importing…" : "Import"}
           </button>
         </div>
-        {notice && (
-          <p className="mt-2 text-xs text-leaf-700 bg-leaf-50 border border-leaf-100 rounded-lg px-3 py-2">
-            {notice}
-          </p>
-        )}
+        {importError && <p className="field-error">{importError}</p>}
+        {notice && <p className="helper">{notice}</p>}
       </div>
 
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
+      <form onSubmit={handleSubmit} className="stack">
+        <div className="stack" style={{ gap: 8 }}>
           {preview ? (
-            <div className="relative rounded-xl overflow-hidden border border-line bg-cream">
+            <div style={{ position: "relative", overflow: "hidden", borderRadius: "var(--r-panel)", border: "1px solid var(--border)" }}>
               <img
                 src={preview}
                 alt="Recipe"
-                className="w-full h-56 sm:h-72 object-cover"
+                style={{ width: "100%", height: 224, objectFit: "cover", display: "block" }}
                 onError={() => setImageBroken(true)}
               />
               <button
                 type="button"
                 onClick={() => setImage(null)}
                 aria-label="Remove image"
-                className="absolute top-2 right-2 p-2 rounded-full bg-paper/90 text-ink hover:bg-leaf-50 transition-colors cursor-pointer"
+                className="icon-btn"
+                style={{
+                  position: "absolute",
+                  top: 8,
+                  right: 8,
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                }}
               >
-                <FaTrashAlt size={14} />
+                <LuTrash2 size={16} aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <label className="flex flex-col items-center justify-center gap-2 h-44 sm:h-56 rounded-xl border border-dashed border-line bg-cream text-muted hover:border-leaf-300 hover:text-leaf-700 transition-colors cursor-pointer">
-              <FaCamera size={24} />
-              <span className="text-sm font-medium">
+            <label
+              className="empty"
+              style={{ cursor: "pointer", minHeight: 176 }}
+            >
+              <LuCamera size={24} aria-hidden="true" />
+              <span className="empty-title" style={{ fontSize: "var(--fs-14)" }}>
                 {imageBusy ? "Processing image…" : "Add a photo"}
               </span>
+              <span className="helper">Tap to choose a photo from this device</span>
               <input
                 type="file"
                 accept="image/*"
-                className="hidden"
-                onChange={handleFile}
+                className="sr-only"
+                onChange={(event) => void handleFile(event)}
                 disabled={imageBusy}
               />
             </label>
           )}
 
           {preview && (
-            <label className="mt-2 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-leaf-50 text-leaf-700 text-xs font-semibold hover:bg-leaf-100 transition-colors cursor-pointer">
-              <FaCamera size={12} />
+            <label className="btn btn-secondary btn-small" style={{ cursor: "pointer", alignSelf: "flex-start" }}>
+              <LuCamera size={14} aria-hidden="true" />
               {imageBusy ? "Processing…" : "Replace photo"}
               <input
                 type="file"
                 accept="image/*"
-                className="hidden"
-                onChange={handleFile}
+                className="sr-only"
+                onChange={(event) => void handleFile(event)}
                 disabled={imageBusy}
               />
             </label>
           )}
 
-          <label className="block mt-3">
-            <span className="block mb-1.5 text-xs text-muted">Or paste an image link</span>
-            <input
-              type="url"
-              inputMode="url"
-              placeholder="https://…/photo.jpg"
-              className="field text-sm"
-              value={imageUrl}
-              onChange={(event) => {
-                const value = event.target.value;
-                setImageBroken(false);
-                setImageUrl(value);
-                setForm((current) => ({
-                  ...current,
-                  image:
-                    value.trim() ||
-                    (current.image?.startsWith("data:image/") ? current.image : null),
-                }));
-              }}
-            />
-          </label>
+          <div className="field-box">
+            <label className="field-label" htmlFor="recipe-image-url">
+              Or paste an image link
+            </label>
+            <div className="search-wrap">
+              <LuImage className="search-icon" size={16} aria-hidden="true" />
+              <input
+                id="recipe-image-url"
+                type="url"
+                inputMode="url"
+                placeholder="https://…/photo.jpg"
+                className="field field--search"
+                value={imageUrl}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setImageBroken(false);
+                  setImageUrl(value);
+                  setForm((current) => ({
+                    ...current,
+                    image:
+                      value.trim() ||
+                      (current.image?.startsWith("data:image/") ? current.image : null),
+                  }));
+                }}
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-4 mb-6">
-          <FormField
-            label="Title"
-            name="recipe-title"
-            placeholder="e.g. Lemon garlic chicken"
-            value={form.title}
-            onChange={(event) => update({ title: event.target.value })}
-          />
+        <FormField
+          label="Title"
+          name="recipe-title"
+          placeholder="e.g. Lemon garlic chicken"
+          value={form.title}
+          onChange={(event) => update({ title: event.target.value })}
+        />
 
-          <label htmlFor="recipe-description" className="block">
-            <span className="block mb-2 text-sm font-medium text-ink-2">Description</span>
-            <textarea
-              id="recipe-description"
-              name="recipe-description"
-              rows={3}
-              placeholder="What makes this recipe good?"
-              className="field text-sm resize-y"
-              value={form.description}
-              onChange={(event) => update({ description: event.target.value })}
-            />
+        <div className="field-box">
+          <label className="field-label" htmlFor="recipe-description">
+            Description
           </label>
+          <textarea
+            id="recipe-description"
+            name="recipe-description"
+            rows={3}
+            placeholder="What makes this recipe good?"
+            className="field field--area"
+            value={form.description}
+            onChange={(event) => update({ description: event.target.value })}
+          />
+        </div>
 
-          <div className="w-40">
-            <FormField
-              label="Servings"
-              name="recipe-servings"
-              inputMode="numeric"
-              placeholder="4"
-              value={form.servings}
-              onChange={(event) =>
-                update({ servings: event.target.value.replace(/[^0-9]/g, "") })
-              }
-            />
-          </div>
+        <div style={{ maxWidth: 160 }}>
+          <FormField
+            label="Servings"
+            name="recipe-servings"
+            inputMode="numeric"
+            placeholder="4"
+            value={form.servings}
+            onChange={(event) => update({ servings: event.target.value.replace(/[^0-9]/g, "") })}
+          />
         </div>
 
         <RecipeLines
@@ -404,20 +468,15 @@ function RecipeEditor({
         />
 
         {form.sourceUrl && (
-          <p className="mb-4 text-xs text-muted">
+          <p className="helper">
             Source:{" "}
-            <a
-              href={form.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-leaf-700 underline break-all"
-            >
+            <a href={form.sourceUrl} target="_blank" rel="noreferrer" className="link">
               {form.sourceUrl}
             </a>
           </p>
         )}
 
-        {shareNote && <p className="mb-3 text-xs text-leaf-700">{shareNote}</p>}
+        {shareNote && <p className="helper">{shareNote}</p>}
 
         <FormActions
           submitLabel={recipe ? "Save changes" : "Save recipe"}
@@ -428,14 +487,27 @@ function RecipeEditor({
         {recipe && (
           <button
             type="button"
-            onClick={handleDelete}
+            onClick={() => setDeleteOpen(true)}
             disabled={saving}
-            className="mt-3 w-full px-4 py-3 rounded-full border border-danger-border bg-danger-bg text-danger-fg text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
+            className="btn btn-secondary w-full"
+            style={{ color: "var(--danger)", borderColor: "color-mix(in srgb, var(--danger) 40%, var(--border))" }}
           >
+            <LuTrash2 size={16} aria-hidden="true" />
             Delete recipe
           </button>
         )}
       </form>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title={`Delete "${recipe?.title ?? "recipe"}"?`}
+        description="The recipe, its ingredients and its steps are removed from your book. This can't be undone."
+        confirmLabel="Delete recipe"
+        tone="danger"
+        busy={saving}
+        onConfirm={() => void handleDelete()}
+        onClose={() => setDeleteOpen(false)}
+      />
     </ModalPage>
   );
 }
@@ -460,20 +532,29 @@ function RecipeLines({
   onRemove: (index: number) => void;
 }) {
   return (
-    <div className="mb-6">
-      <p className="num mb-2 text-[11px] uppercase tracking-wider text-muted">{title}</p>
-      <div className="space-y-2">
+    <div className="section-block">
+      <p className="field-label" style={{ fontSize: "var(--fs-14)", fontWeight: 600 }}>
+        {title}
+      </p>
+      <div className="meal-rows">
         {lines.map((line, index) => (
           <div key={index} className="flex items-start gap-2">
             {multiline ? (
-              <span className="num w-5 pt-3 text-xs text-muted shrink-0">{index + 1}.</span>
+              <span
+                className="num"
+                style={{ width: 20, paddingTop: 12, fontSize: "var(--fs-12)", color: "var(--text-muted)", flex: "none" }}
+                aria-hidden="true"
+              >
+                {index + 1}.
+              </span>
             ) : null}
             {multiline ? (
               <textarea
                 rows={2}
                 aria-label={`${title} ${index + 1}`}
                 placeholder={placeholder}
-                className="field text-sm resize-y"
+                className="field"
+                style={{ resize: "vertical" }}
                 value={line}
                 onChange={(event) => onChange(index, event.target.value)}
               />
@@ -481,7 +562,7 @@ function RecipeLines({
               <input
                 aria-label={`${title} ${index + 1}`}
                 placeholder={placeholder}
-                className="field text-sm"
+                className="field"
                 value={line}
                 onChange={(event) => onChange(index, event.target.value)}
               />
@@ -490,9 +571,9 @@ function RecipeLines({
               type="button"
               onClick={() => onRemove(index)}
               aria-label={`Remove ${title.toLowerCase()} ${index + 1}`}
-              className="p-3 text-muted hover:text-berry transition-colors cursor-pointer shrink-0"
+              className="icon-btn"
             >
-              <FaTimes size={14} />
+              <LuX size={16} aria-hidden="true" />
             </button>
           </div>
         ))}
@@ -500,9 +581,10 @@ function RecipeLines({
       <button
         type="button"
         onClick={onAdd}
-        className="mt-2 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-leaf-50 text-leaf-700 text-xs font-semibold hover:bg-leaf-100 transition-colors cursor-pointer"
+        className="btn btn-soft btn-small"
+        style={{ alignSelf: "flex-start" }}
       >
-        <FaPlus size={11} />
+        <LuPlus size={16} aria-hidden="true" />
         {addLabel}
       </button>
     </div>
