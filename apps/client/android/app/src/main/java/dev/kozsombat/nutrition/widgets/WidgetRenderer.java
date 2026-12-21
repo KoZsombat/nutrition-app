@@ -14,32 +14,32 @@ import java.util.Locale;
 
 /** Draws the four home-screen widgets using the same Night/Meadow tokens as the app. */
 public final class WidgetRenderer {
-    public static final String TYPE_TODAY = "today";
-    public static final String TYPE_WATER = "water";
-    public static final String TYPE_STREAK = "streak";
-    public static final String TYPE_WEEK = "week";
-
     private WidgetRenderer() {}
 
-    public static RemoteViews render(Context context, String type, WidgetSnapshot s, boolean wide) {
+    public static RemoteViews render(
+            Context context, String type, WidgetSnapshot s, boolean wide, int widthPx, int heightPx) {
         int layout;
-        if (TYPE_TODAY.equals(type)) {
+        if (WidgetCatalog.TYPE_TODAY.equals(type)) {
             layout = wide ? R.layout.widget_today_wide : R.layout.widget_today_small;
-        } else if (TYPE_WATER.equals(type)) {
+        } else if (WidgetCatalog.TYPE_WATER.equals(type)) {
             layout = wide ? R.layout.widget_water_wide : R.layout.widget_water_small;
-        } else if (TYPE_STREAK.equals(type)) {
+        } else if (WidgetCatalog.TYPE_STREAK.equals(type)) {
             layout = wide ? R.layout.widget_streak_wide : R.layout.widget_streak_small;
-        } else {
+        } else if (WidgetCatalog.TYPE_WEEK.equals(type)) {
             layout = wide ? R.layout.widget_week_wide : R.layout.widget_week_small;
+        } else {
+            throw new IllegalArgumentException("unknown widget type: " + type);
         }
 
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
-        views.setImageViewBitmap(R.id.widget_scene, drawScene(s, wide));
+        int w = widthPx > 0 ? widthPx : (wide ? 400 : 256);
+        int h = heightPx > 0 ? heightPx : (wide ? 200 : 256);
+        views.setImageViewBitmap(R.id.widget_scene, drawScene(s, w, h));
         views.setTextColor(R.id.widget_label, s.colorMuted());
         views.setTextColor(R.id.widget_big, s.colorText());
         views.setTextColor(R.id.widget_sub, s.colorMuted());
 
-        if (TYPE_TODAY.equals(type)) {
+        if (WidgetCatalog.TYPE_TODAY.equals(type)) {
             views.setTextViewText(R.id.widget_label, "Today");
             views.setTextViewText(R.id.widget_big, formatInt(s.kcal) + " kcal");
             views.setTextViewText(
@@ -54,24 +54,26 @@ public final class WidgetRenderer {
                     R.id.widget_c_bar, drawBar(s.colorCarbs(), s.colorText(), ratio(s.carbs, s.carbsGoal)));
             views.setImageViewBitmap(
                     R.id.widget_f_bar, drawBar(s.colorFat(), s.colorText(), ratio(s.fat, s.fatGoal)));
-        } else if (TYPE_WATER.equals(type)) {
+        } else if (WidgetCatalog.TYPE_WATER.equals(type)) {
             views.setTextViewText(R.id.widget_label, "Water");
             views.setTextViewText(R.id.widget_big, String.format(Locale.US, "%.2f L", s.water));
             views.setTextViewText(
                     R.id.widget_sub, String.format(Locale.US, "of %.2f L goal", s.waterGoal));
             views.setImageViewBitmap(R.id.widget_pips, drawPips(s));
-        } else if (TYPE_STREAK.equals(type)) {
+        } else if (WidgetCatalog.TYPE_STREAK.equals(type)) {
             views.setTextViewText(R.id.widget_label, "Streak");
             views.setTextViewText(
                     R.id.widget_big, s.streak + (s.streak == 1 ? " day" : " days"));
             String week = s.weekLogged + " of " + s.weekGoal + " days this week";
             views.setTextViewText(R.id.widget_sub, s.resting ? week + " · rest day" : week);
             views.setImageViewBitmap(R.id.widget_pip, drawPip(s));
-        } else {
+        } else if (WidgetCatalog.TYPE_WEEK.equals(type)) {
             views.setTextViewText(R.id.widget_label, "This week");
             views.setTextViewText(R.id.widget_big, s.weekLogged + " of " + s.weekGoal);
             views.setTextViewText(R.id.widget_sub, "days logged this week");
             views.setImageViewBitmap(R.id.widget_week, drawWeek(s));
+        } else {
+            throw new IllegalArgumentException("unknown widget type: " + type);
         }
 
         // Tapping any widget opens the app on Today
@@ -86,6 +88,10 @@ public final class WidgetRenderer {
         return views;
     }
 
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
     private static float ratio(float value, float goal) {
         if (goal <= 0f) return 0f;
         return Math.max(0f, Math.min(1f, value / goal));
@@ -95,9 +101,9 @@ public final class WidgetRenderer {
         return String.format(Locale.US, "%,d", value);
     }
 
-    private static Bitmap drawScene(WidgetSnapshot s, boolean wide) {
-        int w = wide ? 400 : 256;
-        int h = wide ? 200 : 256;
+    private static Bitmap drawScene(WidgetSnapshot s, int width, int height) {
+        int w = Math.max(64, width);
+        int h = Math.max(64, height);
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         float radius = Math.min(w, h) * 0.15f;
@@ -216,19 +222,39 @@ public final class WidgetRenderer {
             float cx = step * i + step / 2f;
             float cy = h / 2f;
             String status = s.weekStatus[i];
+            int labelColor;
             if ("done".equals(status)) {
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(s.colorMain());
                 c.drawCircle(cx, cy, radius, p);
-                p.setColor(s.colorOnMain());
-            } else {
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth("draft".equals(status) ? 2.5f : 1.6f);
-                p.setColor("draft".equals(status) ? s.colorMain() : track);
-                c.drawCircle(cx, cy, radius, p);
+                labelColor = s.colorOnMain();
+            } else if ("rest".equals(status)) {
                 p.setStyle(Paint.Style.FILL);
-                p.setColor("draft".equals(status) ? s.colorMain() : s.colorText());
+                p.setColor(withAlpha(s.colorMuted(), 0x8C));
+                c.drawCircle(cx, cy, radius, p);
+                labelColor = s.colorText();
+            } else if ("draft".equals(status)) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2.5f);
+                p.setColor(s.colorMain());
+                c.drawCircle(cx, cy, radius, p);
+                labelColor = s.colorMain();
+            } else if ("missed".equals(status)) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.8f);
+                p.setColor(withAlpha(s.colorText(), 0x66));
+                c.drawCircle(cx, cy, radius, p);
+                labelColor = withAlpha(s.colorText(), 0x99);
+            } else {
+                // future or unknown statuses stay faint
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.6f);
+                p.setColor(track);
+                c.drawCircle(cx, cy, radius, p);
+                labelColor = withAlpha(s.colorText(), 0x59);
             }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(labelColor);
             float baseline = cy - (fm.ascent + fm.descent) / 2f;
             c.drawText(s.weekLetters[i], cx, baseline, p);
         }

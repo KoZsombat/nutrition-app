@@ -1,13 +1,15 @@
+import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { LuLeaf, LuLogOut, LuSlidersHorizontal } from "react-icons/lu";
+import ConfirmDialog from "./ConfirmDialog";
 import Header from "./Header";
 import Navbar from "./Navbar";
 import OfflineBanner from "./OfflineBanner";
 import ThemeToggle from "./ThemeToggle";
 import { useSyncOnReconnect } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
-import { signOut } from "../lib/auth";
-import { ensureSynced, clearUserCache } from "../lib/offline";
+import { isOnline } from "../lib/offline";
+import { beginLogout, finishLogout } from "../lib/logout";
 import { useToast } from "../lib/toast";
 import { NAV_ITEMS } from "../lib/nav";
 
@@ -15,18 +17,40 @@ export default function Layout() {
   const userId = useUserId();
   const navigate = useNavigate();
   const toast = useToast();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutPending, setLogoutPending] = useState<number | null>(null);
   useSyncOnReconnect(userId);
 
   async function handleLogout() {
+    setLoggingOut(true);
     try {
-      await ensureSynced(userId).catch(() => undefined);
-      await signOut();
-      await clearUserCache(userId);
+      const result = await beginLogout(userId, isOnline());
+      if (!result.done) {
+        setLogoutPending(result.pending);
+        return;
+      }
       navigate("/sign-in", { replace: true });
     } catch (e) {
       toast.show(`Couldn't log out: ${e instanceof Error ? e.message : "try again"}`, {
         kind: "error",
       });
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  async function handleDiscardAndLogout() {
+    setLoggingOut(true);
+    try {
+      await finishLogout(userId);
+      setLogoutPending(null);
+      navigate("/sign-in", { replace: true });
+    } catch (e) {
+      toast.show(`Couldn't log out: ${e instanceof Error ? e.message : "try again"}`, {
+        kind: "error",
+      });
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -54,7 +78,12 @@ export default function Layout() {
             <LuSlidersHorizontal size={18} aria-hidden="true" />
             <span>Settings</span>
           </NavLink>
-          <button type="button" className="rail-link" onClick={() => void handleLogout()}>
+          <button
+            type="button"
+            className="rail-link"
+            onClick={() => void handleLogout()}
+            disabled={loggingOut}
+          >
             <LuLogOut size={18} aria-hidden="true" />
             <span>Log out</span>
           </button>
@@ -70,6 +99,23 @@ export default function Layout() {
       </div>
 
       <Navbar />
+
+      <ConfirmDialog
+        open={logoutPending !== null}
+        title="Log out with unsynced changes?"
+        description={`${logoutPending ?? 0} ${
+          logoutPending === 1 ? "change hasn't" : "changes haven't"
+        } synced yet. Logging out now discards ${
+          logoutPending === 1 ? "it" : "them"
+        } from this device.`}
+        confirmLabel="Log out and discard"
+        tone="danger"
+        busy={loggingOut}
+        onConfirm={() => void handleDiscardAndLogout()}
+        onClose={() => {
+          if (!loggingOut) setLogoutPending(null);
+        }}
+      />
     </div>
   );
 }

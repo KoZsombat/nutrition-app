@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LuCheck,
@@ -16,14 +16,12 @@ import ProgressRing from "../components/ProgressRing";
 import ScreenSkeleton from "../components/ScreenSkeleton";
 import { StreakBand } from "../components/StreakBand";
 import { useToast } from "../lib/toast";
-import { useCachedQuery } from "../hooks/useCachedQuery";
 import { useOnline } from "../hooks/useOnline";
-import { useTheme } from "../hooks/useTheme";
 import { errorText } from "../hooks/useAsync";
+import { useTodayData, BOTTLE_LITERS } from "../hooks/useTodayData";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
 import {
-  CACHE_KEYS,
   ensureSynced,
   isOnline,
   logConsumed,
@@ -31,20 +29,9 @@ import {
   setWaterLocal,
   unlogConsumed,
 } from "../lib/offline";
-import { pushNativeWidgetSnapshot } from "../lib/nativeWidgets";
-import { buildWidgetSnapshot } from "../lib/widgetSnapshot";
-import {
-  dayKey,
-  formatLongDate,
-  readRestDays,
-  streakWithRest,
-  toggleRestDay,
-  weekProgress,
-} from "../lib/progress";
-import type { Consumed, Goals, Meal } from "../lib/types";
-import { byId, dayMacros, mealMacros, roundMacros } from "../lib/utils";
-
-const BOTTLE_LITERS = 0.25;
+import { formatLongDate } from "../lib/progress";
+import type { Consumed, Meal } from "../lib/types";
+import { byId, clamp, mealMacros, roundMacros } from "../lib/utils";
 const MEAL_TINTS = ["meal-tile--1", "meal-tile--2", "meal-tile--3"];
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -55,8 +42,6 @@ function greeting(hour: number) {
   return "Good evening";
 }
 
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-
 type SaveError = { title: string; copy: string; canRetry: boolean };
 
 export default function HomePage() {
@@ -65,59 +50,41 @@ export default function HomePage() {
   const toast = useToast();
   const online = useOnline();
 
-  const loadQuery = useCachedQuery(userId, CACHE_KEYS.load(userId), () => api.load(userId));
-  const profileQuery = useCachedQuery(userId, CACHE_KEYS.profile(userId), () =>
-    api.getProfile(userId),
-  );
-  const intakeQuery = useCachedQuery(userId, CACHE_KEYS.intake(userId), () =>
-    api.getIntake(userId),
-  );
-  const historyQuery = useCachedQuery(userId, CACHE_KEYS.history(userId), () =>
-    api.getHistory(userId),
-  );
+  const {
+    loadQuery,
+    intakeQuery,
+    historyQuery,
+    loadData,
+    profile,
+    intake,
+    goals,
+    totals,
+    water,
+    waterGoal,
+    bottles,
+    goalBottles,
+    now,
+    todayKey,
+    resting,
+    streak,
+    progress,
+    loadError,
+    refreshError,
+    retryAll,
+    toggleRest,
+  } = useTodayData(userId);
 
-  const [restDays, setRestDays] = useState<string[]>(() => readRestDays(userId));
   const [animateLeaf, setAnimateLeaf] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [waterBusy, setWaterBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<SaveError | null>(null);
-  const savedDayRef = useRef<string | null>(null);
-
-  const loadData = loadQuery.data;
-  const profile = profileQuery.data;
-  const intake = intakeQuery.data;
-  const history = historyQuery.data ?? [];
-  const theme = useTheme();
-
-  useEffect(() => {
-    if (!loadData || !profile || !intake) return;
-    void pushNativeWidgetSnapshot(
-      buildWidgetSnapshot({
-        loadData,
-        profile,
-        intake,
-        history: historyQuery.data ?? [],
-        restDays,
-        theme,
-      }),
-    );
-  }, [loadData, profile, intake, historyQuery.data, restDays, theme]);
 
   const mealsById = useMemo(() => byId(loadData?.meals ?? []), [loadData?.meals]);
   const foodsById = useMemo(() => byId(loadData?.foods ?? []), [loadData?.foods]);
 
-  const totals = useMemo(
-    () =>
-      loadData
-        ? dayMacros(loadData.consumed, loadData.meals, loadData.foods)
-        : { calories: 0, protein: 0, carbs: 0, fat: 0 },
-    [loadData],
-  );
-
   if (!loadData || !profile || !intake) {
-    const loadError = loadQuery.error ?? profileQuery.error ?? intakeQuery.error;
     if (loadError) {
       return (
         <div className="screen">
@@ -127,16 +94,7 @@ export default function HomePage() {
             </span>
             <h2>Today didn't load</h2>
             <p>{loadError}</p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                void loadQuery.reload();
-                void profileQuery.reload();
-                void intakeQuery.reload();
-                void historyQuery.reload();
-              }}
-            >
+            <button type="button" className="btn btn-primary" onClick={retryAll}>
               Retry
             </button>
           </div>
@@ -150,24 +108,12 @@ export default function HomePage() {
     );
   }
 
-  const goals: Goals = profile.nut_values;
   const consumed = loadData.consumed;
-  const water = intake.water.liters;
-  const waterGoal = goals.waterGoal > 0 ? goals.waterGoal : 2;
   const hasCalorieGoal = goals.calories > 0;
   const percent = hasCalorieGoal ? (totals.calories / goals.calories) * 100 : 0;
   const clampedPercent = clamp(percent, 0, 100);
   const isOver = percent > 100;
   const firstName = profile.user.name?.trim().split(" ")[0];
-
-  const now = new Date();
-  const todayKey = dayKey(now);
-  const resting = restDays.includes(todayKey);
-  const streak = streakWithRest(history, restDays, now);
-  const progress = weekProgress(history, restDays, now);
-
-  const bottles = Math.max(0, Math.round(water / BOTTLE_LITERS));
-  const goalBottles = clamp(Math.round(waterGoal / BOTTLE_LITERS), 1, 12);
 
   const macros: { label: string; current: number; goal: number; bar: string }[] = [
     { label: "Protein", current: totals.protein, goal: goals.protein, bar: "bar-protein" },
@@ -232,8 +178,7 @@ export default function HomePage() {
   }
 
   function handleToggleRest() {
-    const next = toggleRestDay(userId, todayKey);
-    setRestDays(next);
+    const next = toggleRest();
     toast.show(next.includes(todayKey) ? "Rest day set — the streak holds" : "Rest day ended");
   }
 
@@ -266,7 +211,6 @@ export default function HomePage() {
     }
     setFinishing(true);
     setSaveError(null);
-    let savedTotals: string | null = null;
     try {
       const synced = await ensureSynced(userId);
       if (!synced.ok) {
@@ -276,16 +220,8 @@ export default function HomePage() {
             : "Pending changes haven't synced yet.",
         );
       }
-      // Only send the history entry once, even if a later reset step failed
-      savedTotals = JSON.stringify(totals);
-      if (savedDayRef.current !== savedTotals) {
-        await api.addHistory(userId, totals);
-        savedDayRef.current = savedTotals;
-      }
-      await api.clearConsumed(userId);
-      await api.setWater(userId, 0);
-      await api.setCreatine(userId, false);
-      savedDayRef.current = null;
+      // Server computes today's totals and resets Today in one transaction
+      await api.saveDay(userId);
       loadQuery.setData((prev) => (prev ? { ...prev, consumed: [] } : prev));
       intakeQuery.setData({ water: { liters: 0 }, creatine: { done: false } });
       setConfirmOpen(false);
@@ -300,12 +236,12 @@ export default function HomePage() {
       void historyQuery.reload();
     } catch (e) {
       setConfirmOpen(false);
-      const totalsSaved = savedTotals !== null && savedDayRef.current === savedTotals;
+      void loadQuery.reload();
+      void intakeQuery.reload();
+      void historyQuery.reload();
       setSaveError({
-        title: totalsSaved ? "Day totals saved, reset didn't finish" : "Couldn't save the day",
-        copy: totalsSaved
-          ? `${errorText(e)} Retry to finish resetting today without saving the day again.`
-          : `${errorText(e)} Nothing was saved; your day is still here. Retry to save it.`,
+        title: "Couldn't save the day",
+        copy: `${errorText(e)} Today was refreshed from the server. If nothing changed, your day is still here; retry to save it.`,
         canRetry: true,
       });
     } finally {
@@ -316,16 +252,6 @@ export default function HomePage() {
   const heroLabel = hasCalorieGoal
     ? `Calories: ${fmt(totals.calories)} of ${fmt(goals.calories)}, ${Math.round(percent)} percent`
     : `Calories: ${fmt(totals.calories)} logged, no daily goal set`;
-
-  const refreshError =
-    loadQuery.error ?? profileQuery.error ?? intakeQuery.error ?? historyQuery.error;
-
-  function retryAll() {
-    void loadQuery.reload();
-    void profileQuery.reload();
-    void intakeQuery.reload();
-    void historyQuery.reload();
-  }
 
   return (
     <div className="screen">

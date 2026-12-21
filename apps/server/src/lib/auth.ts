@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { env } from "../config/env.js";
+import { MOBILE_APP_ORIGINS } from "./mobile-origins.js";
 import { db } from "../db/index.js";
 import * as schema from "../db/schema.js";
 import { sendPasswordResetMail, sendVerificationMail } from "./mailer.js";
@@ -8,7 +9,14 @@ import { sendPasswordResetMail, sendVerificationMail } from "./mailer.js";
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [env.FRONTEND_URL],
+  trustedOrigins: [env.FRONTEND_URL, ...MOBILE_APP_ORIGINS],
+  advanced: {
+    // The bundled Capacitor app is at https://localhost and calls the HTTPS API
+    // cross-origin; production cookies must be SameSite=None; Secure.
+    defaultCookieAttributes: env.BETTER_AUTH_URL.startsWith("https://")
+      ? { sameSite: "none", secure: true }
+      : {},
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,

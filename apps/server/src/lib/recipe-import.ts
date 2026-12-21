@@ -1,5 +1,8 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { BlockList, isIP, type LookupFunction } from "node:net";
+import { Readable } from "node:stream";
 
 // Turns a recipe page or cooking video into an editable draft. Most recipe
 // sites publish schema.org Recipe JSON-LD; when that is missing we fall back
@@ -41,33 +44,104 @@ const VIDEO_HOSTS =
 // The URL comes from the user, so the server must not be tricked into
 // fetching localhost or private-network addresses.
 
-function isPrivateAddress(address: string) {
-  const version = isIP(address);
-  if (version === 4) {
-    const octets = address.split(".").map(Number);
-    const [a = 0, b = 0] = octets;
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 198 && (b === 18 || b === 19))
-    );
+export type LookupAddress = { address: string; family: 4 | 6 };
+export type PublicLookup = (
+  hostname: string,
+  options: { all: true; verbatim: true },
+) => Promise<Array<{ address: string; family: number }>>;
+export type PageRequest = (
+  url: URL,
+  addresses: LookupAddress[],
+  signal: AbortSignal,
+) => Promise<Response>;
+
+// Secure by default: allow only globally routable unicast ranges.
+const BLOCKED_ADDRESSES = new BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.31.196.0", 24],
+  ["192.52.193.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["192.175.48.0", 24],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+] as const) {
+  BLOCKED_ADDRESSES.addSubnet(network, prefix, "ipv4");
+}
+for (const [network, prefix] of [
+  ["::", 96],
+  ["64:ff9b::", 96],
+  ["100::", 64],
+  ["2001::", 32],
+  ["2001:2::", 48],
+  ["2001:10::", 28],
+  ["2001:20::", 28],
+  ["2001:db8::", 32],
+  ["2002::", 16],
+  ["3fff::", 20],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+] as const) {
+  BLOCKED_ADDRESSES.addSubnet(network, prefix, "ipv6");
+}
+
+// Expands an IPv4-mapped IPv6 address (`::ffff:127.0.0.1` or `::ffff:7f00:1`)
+// back to dotted IPv4 so the IPv4 rules apply to either spelling.
+function ipv4FromMapped(ip: string): string | null {
+  const lower = ip.toLowerCase();
+  if (!lower.startsWith("::ffff:")) return null;
+  const tail = lower.slice(7);
+  if (tail.includes(".")) return isIP(tail) === 4 ? tail : null;
+  const groups = tail.split(":");
+  if (groups.length !== 2) return null;
+  const high = Number.parseInt(groups[0] ?? "", 16);
+  const low = Number.parseInt(groups[1] ?? "", 16);
+  if (
+    !Number.isInteger(high) ||
+    !Number.isInteger(low) ||
+    high < 0 ||
+    high > 0xffff ||
+    low < 0 ||
+    low > 0xffff
+  ) {
+    return null;
   }
+  return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+}
+
+export function isPrivateAddress(address: string): boolean {
+  const host = address.replace(/^\[|\]$/g, "").trim();
+  const version = isIP(host);
   if (version === 6) {
-    const ip = address.toLowerCase();
-    if (ip === "::" || ip === "::1") return true;
-    if (/^(fe[89ab]|fc|fd)/.test(ip)) return true;
-    if (ip.startsWith("::ffff:")) return isPrivateAddress(ip.slice(7));
+    const mapped = ipv4FromMapped(host);
+    if (mapped) return isPrivateAddress(mapped);
+    if (host.toLowerCase().startsWith("::ffff:")) return true;
+    if (BLOCKED_ADDRESSES.check(host, "ipv6")) return true;
+    const first = Number.parseInt(host.split(":")[0] ?? "", 16);
+    // Only 2000::/3 is global unicast space in IPv6.
+    if (!Number.isFinite(first) || (first & 0xe000) !== 0x2000) return true;
+    return false;
   }
+  if (version === 4) return BLOCKED_ADDRESSES.check(host, "ipv4");
   return false;
 }
 
-async function assertPublicUrl(url: URL) {
+export async function resolvePublicUrl(
+  url: URL,
+  lookupFn: PublicLookup = lookup,
+): Promise<LookupAddress[]> {
   if (url.username || url.password) {
     throw new RecipeImportError("That link is not allowed", 400);
   }
@@ -75,25 +149,31 @@ async function assertPublicUrl(url: URL) {
     throw new RecipeImportError("Only http and https links can be imported", 400);
   }
 
-  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const host = url.hostname
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "")
+    .toLowerCase();
   if (
     !host ||
     host === "localhost" ||
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
-    host.endsWith(".internal")
+    host.endsWith(".localdomain") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa")
   ) {
     throw new RecipeImportError("That link is not allowed", 400);
   }
 
-  if (isIP(host)) {
+  const literalVersion = isIP(host);
+  if (literalVersion) {
     if (isPrivateAddress(host)) throw new RecipeImportError("That link is not allowed", 400);
-    return;
+    return [{ address: host, family: literalVersion as 4 | 6 }];
   }
 
-  let addresses: { address: string }[];
+  let addresses: Array<{ address: string; family: number }>;
   try {
-    addresses = await lookup(host, { all: true, verbatim: true });
+    addresses = await lookupFn(host, { all: true, verbatim: true });
   } catch {
     throw new RecipeImportError("Could not reach that link", 422);
   }
@@ -101,6 +181,77 @@ async function assertPublicUrl(url: URL) {
   if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) {
     throw new RecipeImportError("That link is not allowed", 400);
   }
+
+  const allowed: LookupAddress[] = [];
+  for (const entry of addresses) {
+    const version = isIP(entry.address);
+    if (version === 4 || version === 6) {
+      allowed.push({ address: entry.address, family: version });
+    }
+  }
+  if (allowed.length === 0) throw new RecipeImportError("That link is not allowed", 400);
+  return allowed;
+}
+
+function pinnedLookup(target: LookupAddress): LookupFunction {
+  return (_hostname, options, callback) => {
+    if (options.all) {
+      callback(null, [{ address: target.address, family: target.family }]);
+      return;
+    }
+    callback(null, target.address, target.family);
+  };
+}
+
+export async function pinnedRequest(
+  url: URL,
+  addresses: LookupAddress[],
+  signal: AbortSignal,
+): Promise<Response> {
+  const target = addresses[0];
+  if (!target) throw new RecipeImportError("That link is not allowed", 400);
+  const isHttps = url.protocol === "https:";
+  const requestFn = isHttps ? httpsRequest : httpRequest;
+  const headers = {
+    host: url.host,
+    "user-agent": USER_AGENT,
+    accept:
+      "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "accept-language": "en-US,en;q=0.9",
+    "cache-control": "no-cache",
+  };
+
+  return new Promise<Response>((resolve, reject) => {
+    const req = requestFn(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname.replace(/^\[|\]$/g, ""),
+        port: url.port || undefined,
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers,
+        lookup: pinnedLookup(target),
+        signal,
+      },
+      (res) => {
+        const responseHeaders = new Headers();
+        for (const [key, value] of Object.entries(res.headers)) {
+          if (value === undefined) continue;
+          responseHeaders.set(key, Array.isArray(value) ? value.join(", ") : String(value));
+        }
+        const status = res.statusCode ?? 502;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          resolve(new Response(null, { status, headers: responseHeaders }));
+          return;
+        }
+        const body = Readable.toWeb(res) as unknown as BodyInit;
+        resolve(new Response(body, { status, headers: responseHeaders }));
+      },
+    );
+    req.on("error", (error) => reject(error));
+    req.end();
+  });
 }
 
 async function readLimited(response: Response) {
@@ -130,26 +281,21 @@ async function readLimited(response: Response) {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
-async function fetchPage(start: URL) {
+export async function fetchPage(
+  start: URL,
+  deps: { lookup?: PublicLookup; request?: PageRequest } = {},
+) {
+  const lookupFn = deps.lookup ?? lookup;
+  const requestFn = deps.request ?? pinnedRequest;
   let url = start;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    // Check every hop so a redirect cannot point at a private address
-    await assertPublicUrl(url);
+    // Check every hop and dial only the address that passed the check
+    const addresses = await resolvePublicUrl(url, lookupFn);
 
     let response: Response;
     try {
-      response = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        headers: {
-          "user-agent": USER_AGENT,
-          accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-          "accept-language": "en-US,en;q=0.9",
-          "cache-control": "no-cache",
-        },
-      });
+      response = await requestFn(url, addresses, AbortSignal.timeout(FETCH_TIMEOUT_MS));
     } catch {
       throw new RecipeImportError("Could not reach that link", 422);
     }

@@ -1,4 +1,5 @@
 import { API_URL, signOut } from "./auth";
+import { clearAllLocalData } from "./device-cleanup";
 import { clearCachedSession } from "./session-cache";
 import type {
   Consumed,
@@ -7,7 +8,6 @@ import type {
   HistoryEntry,
   Intake,
   LoadData,
-  Macros,
   Meal,
   MealInput,
   OffProduct,
@@ -58,8 +58,10 @@ async function request<T>(
     try {
       await signOut();
     } catch {
-      clearCachedSession();
+      // Session is already invalid; local cleanup below still runs
     }
+    clearCachedSession();
+    await clearAllLocalData();
     window.location.href = "/sign-in";
     throw new ApiError(401, "Session expired");
   }
@@ -78,6 +80,8 @@ export const getProfile = (userId: string) =>
   request<Profile>(`/user/${userId}`);
 export const updateProfile = (userId: string, data: ProfileUpdate) =>
   request<Profile>(`/user/${userId}`, "PUT", data);
+export const deleteAllData = (userId: string) =>
+  request<null>(`/user/${userId}/data`, "DELETE");
 
 // Foods
 export const createFood = (userId: string, data: FoodInput) =>
@@ -139,8 +143,8 @@ export const setCreatine = (userId: string, done: boolean) =>
 // History
 export const getHistory = (userId: string) =>
   request<HistoryEntry[]>(`/history/${userId}`);
-export const addHistory = (userId: string, macros: Macros) =>
-  request<HistoryEntry>(`/history/${userId}`, "POST", macros);
+export const saveDay = (userId: string) =>
+  request<HistoryEntry>(`/history/${userId}/save-day`, "POST");
 export const clearHistory = (userId: string) =>
   request<null>(`/history/${userId}`, "DELETE");
 
@@ -157,3 +161,21 @@ export const lookupOff = (code: string) =>
 // Non-secret server settings, e.g. whether Google sign-in is configured
 export const getConfig = () =>
   request<{ googleEnabled: boolean }>("/config");
+
+// Exchanges the one-time code from the native OAuth deep link for a session
+// cookie inside the app WebView.
+export const exchangeMobileAuthCode = (code: string) =>
+  request<{ ok: boolean }>(`/mobile-auth/exchange?code=${encodeURIComponent(code)}`);
+
+// Polls the native OAuth request id from the app WebView. Returns true once the
+// browser session cookie has been delivered to this WebView.
+export async function pollMobileAuth(requestId: string): Promise<boolean> {
+  const res = await fetch(
+    `${API_URL}/api/mobile-auth/poll?request=${encodeURIComponent(requestId)}`,
+    { credentials: "include", cache: "no-store" },
+  );
+  if (res.status === 202) return false;
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`);
+  await res.json().catch(() => null);
+  return true;
+}

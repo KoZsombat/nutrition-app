@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { errorText } from "../hooks/useAsync";
 import * as api from "../lib/api";
 import { CLIENT_URL, signIn } from "../lib/auth";
+import { nativeGoogleSignIn } from "../lib/nativeAuth";
+import { nativeWidgetPlatform } from "../lib/nativeWidgets";
 
 export default function GoogleButton() {
   // Hidden entirely when the server has no Google client configured
@@ -28,6 +30,10 @@ export default function GoogleButton() {
     setError(null);
     setLoading(true);
     try {
+      if ((await nativeWidgetPlatform()) === "android") {
+        await nativeGoogleSignIn();
+        return;
+      }
       const { error } = await signIn.social({
         provider: "google",
         callbackURL: `${CLIENT_URL}/`,

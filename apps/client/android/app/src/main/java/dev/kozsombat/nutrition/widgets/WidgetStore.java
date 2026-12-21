@@ -15,13 +15,23 @@ public final class WidgetStore {
         prefs.edit().putString(KEY_SNAPSHOT, json).apply();
     }
 
+    public static void clear(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().remove(KEY_SNAPSHOT).apply();
+    }
+
     public static WidgetSnapshot read(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String raw = prefs.getString(KEY_SNAPSHOT, null);
         if (raw == null) {
-            String theme = WidgetSnapshot.THEME_NIGHT;
+            int nightMode = context.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            String theme =
+                    nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                            ? WidgetSnapshot.THEME_NIGHT
+                            : WidgetSnapshot.THEME_MEADOW;
             return WidgetSnapshot.empty(theme);
         }
-        return WidgetSnapshot.fromJson(raw);
+        return WidgetSnapshot.fromJson(raw).forToday();
     }
 }

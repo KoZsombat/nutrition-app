@@ -1,3 +1,4 @@
+import { dayKey } from "./progress";
 import type { Consumed, Food, HistoryEntry, Macros, Meal } from "./types";
 
 export const emptyMacros = (): Macros => ({
@@ -57,24 +58,26 @@ export function dayMacros(
   return roundMacros(total);
 }
 
+export const clamp = (value: number, low: number, high: number) =>
+  Math.max(low, Math.min(high, value));
+
+export const DEFAULT_WATER_GOAL = 2;
+
+export function resolveWaterGoal(goal: number): number {
+  return goal > 0 ? goal : DEFAULT_WATER_GOAL;
+}
+
 // Accepts "1,5" as well as "1.5"; returns NaN for anything else
 export function parseNumber(value: string) {
   const trimmed = value.trim().replace(",", ".");
   return /^\d*\.?\d+$/.test(trimmed) ? Number(trimmed) : NaN;
 }
 
-export function dateKey(d: string | Date) {
-  const date = new Date(d);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 // Sums entries saved on the same local day, newest first
 export function groupByDay(entries: HistoryEntry[]) {
   const days = new Map<string, Macros>();
   for (const entry of entries) {
-    const key = dateKey(entry.date);
+    const key = dayKey(entry.date);
     const day = days.get(key) ?? emptyMacros();
     day.calories += entry.calories;
     day.protein += entry.protein;

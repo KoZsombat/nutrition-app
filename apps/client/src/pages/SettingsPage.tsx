@@ -19,21 +19,10 @@ import { errorText } from "../hooks/useAsync";
 import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
-import { signOut } from "../lib/auth";
-import {
-  CACHE_KEYS,
-  cacheGet,
-  clearUserCache,
-  ensureSynced,
-  isOnline,
-} from "../lib/offline";
-import {
-  dayKey,
-  readRestDays,
-  readWidgetSizes,
-  widgetStorageKey,
-  writeRestDays,
-} from "../lib/progress";
+import { clearUserLocalData } from "../lib/device-cleanup";
+import { beginLogout, finishLogout } from "../lib/logout";
+import { CACHE_KEYS, cacheGet, ensureSynced, isOnline } from "../lib/offline";
+import { dayKey, readRestDays, readWidgetSizes } from "../lib/progress";
 import { getTheme, setTheme, type Theme } from "../lib/theme";
 import type { HistoryEntry, Intake, LoadData, Profile, Recipe } from "../lib/types";
 import { parseNumber } from "../lib/utils";
@@ -133,6 +122,7 @@ function SettingsContent({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutPending, setLogoutPending] = useState<number | null>(null);
 
   function changeTheme(next: Theme) {
     setTheme(next);
@@ -258,24 +248,8 @@ function SettingsContent({
             : "Waiting changes couldn't sync yet. Try again in a moment.",
         );
       }
-      const [freshLoad, freshRecipes] = await Promise.all([
-        api.load(userId),
-        api.listRecipes(userId),
-      ]);
-      await Promise.all(freshLoad.meals.map((meal) => api.deleteMeal(userId, meal.id)));
-      await Promise.all(freshLoad.foods.map((food) => api.deleteFood(userId, food.id)));
-      await Promise.all(freshRecipes.map((recipe) => api.deleteRecipe(userId, recipe.id)));
-      await api.clearConsumed(userId);
-      await api.setWater(userId, 0);
-      await api.setCreatine(userId, false);
-      await api.clearHistory(userId);
-      await clearUserCache(userId);
-      writeRestDays(userId, []);
-      try {
-        localStorage.removeItem(widgetStorageKey(userId));
-      } catch {
-        // storage unavailable
-      }
+      await api.deleteAllData(userId);
+      await clearUserLocalData(userId);
       setDeleteOpen(false);
       toast.show("App data deleted");
     } catch (e) {
@@ -290,12 +264,29 @@ function SettingsContent({
     setLoggingOut(true);
     setDataError(null);
     try {
-      if (isOnline() && online) await ensureSynced(userId).catch(() => undefined);
-      await signOut();
-      await clearUserCache(userId);
+      const result = await beginLogout(userId, isOnline() && online);
+      if (!result.done) {
+        setLogoutPending(result.pending);
+        return;
+      }
       navigate("/sign-in", { replace: true });
     } catch (e) {
       setDataError(`Couldn't log out: ${errorText(e)}`);
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  async function handleDiscardAndLogout() {
+    setLoggingOut(true);
+    setDataError(null);
+    try {
+      await finishLogout(userId);
+      setLogoutPending(null);
+      navigate("/sign-in", { replace: true });
+    } catch (e) {
+      setDataError(`Couldn't log out: ${errorText(e)}`);
+    } finally {
       setLoggingOut(false);
     }
   }
@@ -469,6 +460,23 @@ function SettingsContent({
           {loggingOut ? "Logging out…" : "Log out"}
         </button>
       </section>
+
+      <ConfirmDialog
+        open={logoutPending !== null}
+        title="Log out with unsynced changes?"
+        description={`${logoutPending ?? 0} ${
+          logoutPending === 1 ? "change hasn't" : "changes haven't"
+        } synced yet. Logging out now discards ${
+          logoutPending === 1 ? "it" : "them"
+        } from this device.`}
+        confirmLabel="Log out and discard"
+        tone="danger"
+        busy={loggingOut}
+        onConfirm={() => void handleDiscardAndLogout()}
+        onClose={() => {
+          if (!loggingOut) setLogoutPending(null);
+        }}
+      />
 
       <ConfirmDialog
         open={deleteOpen}
