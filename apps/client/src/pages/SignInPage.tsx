@@ -5,7 +5,8 @@ import FormAlert from "../components/FormAlert";
 import FormField from "../components/FormField";
 import GoogleButton from "../components/GoogleButton";
 import SubmitButton from "../components/SubmitButton";
-import { CLIENT_URL, signIn } from "../lib/auth";
+import { errorText } from "../hooks/useAsync";
+import { signIn } from "../lib/auth";
 
 export default function SignInPage() {
   const navigate = useNavigate();
@@ -22,25 +23,27 @@ export default function SignInPage() {
     setError(null);
     setLoading(true);
 
-    const { error } = await signIn.email({
-      email,
-      password,
-      callbackURL: `${CLIENT_URL}/`,
-    });
+    try {
+      // Relative callback so the post-sign-in redirect stays on the current
+      // origin: the web app root, or https://localhost inside the native shell.
+      const { error } = await signIn.email({ email, password, callbackURL: "/" });
 
-    setLoading(false);
-
-    if (error) {
-      // Unverified email: the server has already re-sent the verification link
-      if (error.status === 403) {
-        navigate(`/verify-email?email=${encodeURIComponent(email)}`);
+      if (error) {
+        // Unverified email: the server has already re-sent the verification link
+        if (error.status === 403) {
+          navigate(`/verify-email?email=${encodeURIComponent(email)}`);
+          return;
+        }
+        setError(error.message ?? "Could not sign in. Please try again.");
         return;
       }
-      setError(error.message ?? "Could not sign in. Please try again.");
-      return;
-    }
 
-    navigate(from, { replace: true });
+      navigate(from, { replace: true });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
