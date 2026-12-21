@@ -10,9 +10,16 @@ declare global {
 
 export type NativePlatform = "android" | "ios" | "web";
 
+type PinWidgetResponse = {
+  supported?: boolean;
+  requested?: boolean;
+  alreadyAdded?: boolean;
+  error?: string;
+};
+
 type NativeWidgetsPlugin = {
   setSnapshot(options: { snapshot: string }): Promise<void>;
-  pinWidget(options: { type: WidgetKey }): Promise<{ supported?: boolean; requested?: boolean }>;
+  pinWidget(options: { type: WidgetKey }): Promise<PinWidgetResponse>;
   clearSnapshot(): Promise<void>;
 };
 
@@ -43,6 +50,12 @@ function nativeShellMarker(): NativePlatform | null {
   } catch {
     return null;
   }
+}
+
+// Synchronous check for UI chrome (hidden tabs/routes) before the async bridge loads.
+export function isNativeApp(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean(window.Capacitor?.isNativePlatform?.() || nativeShellMarker());
 }
 
 // Which native shell hosts the app right now ("web" for browser and installed PWA).
@@ -82,11 +95,19 @@ export async function clearNativeWidgetSnapshot(): Promise<void> {
 
 // Asks the Android launcher to pin a widget to the Home Screen. iOS has no
 // programmatic pin API, so callers show gallery instructions instead.
-export async function pinNativeWidget(
-  widget: WidgetKey,
-): Promise<{ platform: NativePlatform; supported: boolean; requested: boolean }> {
+export type PinNativeWidgetResult = {
+  platform: NativePlatform;
+  supported: boolean;
+  requested: boolean;
+  alreadyAdded: boolean;
+  error?: string;
+};
+
+export async function pinNativeWidget(widget: WidgetKey): Promise<PinNativeWidgetResult> {
   const platform = await nativeWidgetPlatform();
-  if (platform !== "android") return { platform, supported: false, requested: false };
+  if (platform !== "android") {
+    return { platform, supported: false, requested: false, alreadyAdded: false };
+  }
   try {
     const plugin = await getNativeWidgets();
     const result = await plugin.pinWidget({ type: widget });
@@ -94,8 +115,15 @@ export async function pinNativeWidget(
       platform,
       supported: Boolean(result?.supported),
       requested: Boolean(result?.requested),
+      alreadyAdded: Boolean(result?.alreadyAdded),
     };
-  } catch {
-    return { platform, supported: false, requested: false };
+  } catch (e) {
+    return {
+      platform,
+      supported: false,
+      requested: false,
+      alreadyAdded: false,
+      error: e instanceof Error && e.message ? e.message : "Couldn't open the widget prompt",
+    };
   }
 }

@@ -70,6 +70,35 @@ describe("native widget contract parity", () => {
     ]);
   });
 
+  it("matches the scene and widget tokens used by the native renderer", () => {
+    const pairs: [string, string][] = [
+      ["colorOnCanvas", "--on-canvas"],
+      ["colorOnCanvasMuted", "--on-canvas-muted"],
+      ["colorMain", "--main"],
+      ["colorOnMain", "--on-main"],
+      ["colorGround", "--canvas-ground"],
+      ["colorBorder", "--border"],
+      ["colorSceneSun", "--scene-sun"],
+      ["colorLeafLight", "--canvas-leaf-light"],
+      ["colorLeafDeep", "--canvas-leaf-deep"],
+      ["colorHill2", "--canvas-l2"],
+      ["colorHill3", "--canvas-l3"],
+      ["colorVein", "--canvas-vein"],
+      ["colorSceneStroke", "--scene-stroke"],
+      ["colorDeepVein", "--scene-deep-vein"],
+      ["colorToneDark", "--tone-dark"],
+      ["colorPaper", "--paper"],
+      ["colorPipInk", "--pip-ink"],
+      ["colorProtein", "--macro-protein"],
+      ["colorCarbs", "--macro-carbs"],
+      ["colorFat", "--macro-fat"],
+      ["colorWater", "--sky"],
+    ];
+    for (const [method, token] of pairs) {
+      expect(javaPair(method), method).toEqual([cssToken(meadow, token), cssToken(night, token)]);
+    }
+  });
+
   it("uses the same fallback goal defaults in Java and Swift", () => {
     expect(javaDefault("DEFAULT_KCAL_GOAL")).toBe(swiftDefault("kcalGoal"));
     expect(javaDefault("DEFAULT_PROTEIN_GOAL")).toBe(swiftDefault("proteinGoal"));

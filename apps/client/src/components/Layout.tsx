@@ -10,8 +10,9 @@ import { useSyncOnReconnect } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import { isOnline } from "../lib/offline";
 import { beginLogout, finishLogout } from "../lib/logout";
+import { isNativeApp } from "../lib/nativeWidgets";
 import { useToast } from "../lib/toast";
-import { NAV_ITEMS } from "../lib/nav";
+import { visibleNavItems } from "../lib/nav";
 
 export default function Layout() {
   const userId = useUserId();
@@ -19,6 +20,7 @@ export default function Layout() {
   const toast = useToast();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutPending, setLogoutPending] = useState<number | null>(null);
+  const navItems = visibleNavItems(isNativeApp());
   useSyncOnReconnect(userId);
 
   async function handleLogout() {
@@ -64,7 +66,7 @@ export default function Layout() {
           <span className="brand-name">Nutrition App</span>
         </NavLink>
         <nav aria-label="App sections" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {NAV_ITEMS.map(({ to, label, Icon }) => (
+          {navItems.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} className="rail-link">
               <Icon size={18} aria-hidden="true" />
               <span>{label}</span>

@@ -11,7 +11,7 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => "android" },
 }));
 
-import { clearNativeWidgetSnapshot } from "../nativeWidgets";
+import { clearNativeWidgetSnapshot, isNativeApp } from "../nativeWidgets";
 
 describe("clearNativeWidgetSnapshot", () => {
   afterEach(() => {
@@ -24,6 +24,15 @@ describe("clearNativeWidgetSnapshot", () => {
     await clearNativeWidgetSnapshot();
     expect(mocks.registerPlugin).not.toHaveBeenCalled();
     expect(mocks.clearSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("detects the native shell synchronously", () => {
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true } });
+    expect(isNativeApp()).toBe(true);
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => false } });
+    expect(isNativeApp()).toBe(false);
+    vi.stubGlobal("window", {});
+    expect(isNativeApp()).toBe(false);
   });
 
   it("calls the native plugin clearSnapshot method", async () => {

@@ -3,6 +3,7 @@ import GuestOnly from "./components/GuestOnly";
 import Layout from "./components/Layout";
 import RequireAuth from "./components/RequireAuth";
 import { ToastProvider } from "./components/Toast";
+import { isNativeApp } from "./lib/nativeWidgets";
 import AppendPage from "./pages/AppendPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import HistoryPage from "./pages/HistoryPage";
@@ -39,7 +40,10 @@ export default function App() {
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/recipes" element={<RecipesPage />} />
               <Route path="/manage" element={<ManagePage />} />
-              <Route path="/widgets" element={<WidgetsPage />} />
+              <Route
+                path="/widgets"
+                element={isNativeApp() ? <WidgetsPage /> : <Navigate to="/home" replace />}
+              />
             </Route>
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/manage/ingredient" element={<IngredientPage />} />

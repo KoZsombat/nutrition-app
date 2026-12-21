@@ -16,6 +16,9 @@ const WIDGET_NAMES: Record<WidgetKey, string> = {
   week: "This week",
 };
 
+const manualSteps = (name: string) =>
+  `Touch and hold an empty spot on your Home Screen, choose Widgets, then pick Nutrition App → ${name}.`;
+
 // Widget size choices, launcher pinning and iOS gallery instructions.
 export function useWidgetActions(userId: string) {
   const toast = useToast();
@@ -50,15 +53,29 @@ export function useWidgetActions(userId: string) {
       return;
     }
     const result = await pinNativeWidget(widget);
-    const manual = `Touch and hold an empty spot on your Home Screen, choose Widgets, then pick Nutrition App → ${name}.`;
+    const manual = manualSteps(name);
+    if (result.alreadyAdded) {
+      const hint = `${name} is already on your Home Screen.`;
+      setNativeHint(hint);
+      toast.show(hint);
+      return;
+    }
+    if (result.error) {
+      const hint = `Couldn't open the widget prompt (${result.error}). ${manual}`;
+      setNativeHint(hint);
+      toast.show(hint, { kind: "error" });
+      return;
+    }
     if (result.requested) {
-      setNativeHint(`If no prompt appeared: ${manual}`);
-      toast.show(`If no Add widget prompt appeared, long-press Home → Widgets → Nutrition App → ${name}.`);
+      setNativeHint(`Confirm the Add widget prompt for ${name}. If no prompt appeared: ${manual}`);
+      toast.show(
+        `If no Add widget prompt appeared: long-press Home → Widgets → Nutrition App → ${name}.`,
+      );
       return;
     }
     const hint = result.supported
       ? `Couldn't open the widget prompt. ${manual}`
-      : `This launcher doesn't support one-tap pinning. ${manual}`;
+      : `This launcher doesn't support one-tap adding. ${manual}`;
     setNativeHint(hint);
     toast.show(hint, { kind: "error" });
   }

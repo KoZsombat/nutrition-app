@@ -13,8 +13,8 @@ A full-stack nutrition tracker for logging meals, hitting your macro and water g
 - Saves reusable ingredients and meals, and lets you log one-off meals that don't clutter your library
 - Keeps a recipe book with photos, ingredients and steps, and imports recipes from a web page or cooking video into the same editable form
 - Signs you in with email and password (with email verification) or Google
-- Runs as an installable PWA with Night (dark) and Meadow (light) themes, live in-app widgets for Today, water, streak and the week, and home-screen shortcuts to Add meal, Widgets and History (the PWA install gives an app icon and shortcuts only; native home-screen widgets require the Android or iOS app below)
-- Packages as a Capacitor Android app with real home-screen widgets (Today, Water, Streak, This week): resizable 2×2 / 4×2 tiles in Night or Meadow that update from the app, re-render from the saved snapshot every 30 minutes, reset Today and water on a new day, and open the app when tapped
+- Runs as an installable PWA with Night (dark) and Meadow (light) themes and home-screen shortcuts to Add meal and History (the PWA install gives the app logo as its icon; the Widgets tab and home-screen widgets require the Android or iOS app below)
+- Packages as a Capacitor Android app with real home-screen widgets (Today, Water, Streak, This week): resizable 2×2 / 4×2 tiles in Night or Meadow that update from the app, re-render from the saved snapshot every 30 minutes, reset Today and water on a new day, and open the app when tapped; the app icon and splash use the Nutrition leaf logo
 - Keeps a local copy in IndexedDB (Dexie): reads render offline, and logging or removing meals, water and creatine queues and syncs when you're back online
 
 When you save a day to history, today's meals, water and creatine reset for the next one.
@@ -73,6 +73,8 @@ Client checks: `cd apps/client && npm run lint && npm test && npm run build` (Vi
 The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app.
 
 ### Installing on Android
+
+On Android, the in-app **Add to Home Screen** button asks the launcher to pin a widget. Some launchers (notably Samsung One UI) ignore that request without showing a prompt; when that happens, the app shows the manual path: long-press the Home Screen → Widgets → Nutrition App. The same four widgets also appear in the system widget picker with previews matching the in-app tiles.
 
 Download the debug APK from the [Android release](https://github.com/KoZsombat/nutrition-app/releases/tag/android-v1), or build it yourself:
 

@@ -347,6 +347,30 @@ public final class WidgetSnapshot {
         return Color.parseColor(isMeadow() ? "#D6D2C4" : "#282C2A");
     }
 
+    public int colorOnCanvas() {
+        return Color.parseColor(isMeadow() ? "#14251B" : "#F2F7F3");
+    }
+
+    public int colorOnCanvasMuted() {
+        return Color.parseColor(isMeadow() ? "#35503F" : "#B5D0BE");
+    }
+
+    public int colorLeafDeep() {
+        return Color.parseColor(isMeadow() ? "#43BD78" : "#0D2E1B");
+    }
+
+    public int colorVein() {
+        return Color.parseColor(isMeadow() ? "#0C4F2D" : "#F6F4EC");
+    }
+
+    public int colorSceneStroke() {
+        return Color.parseColor(isMeadow() ? "#FFCF5C" : "#D35D46");
+    }
+
+    public int colorDeepVein() {
+        return Color.parseColor(isMeadow() ? "#FBFAF5" : "#F6F4EC");
+    }
+
     public int colorSceneSun() {
         return Color.parseColor(isMeadow() ? "#FFCF5C" : "#184A5B");
     }

@@ -46,12 +46,6 @@ export default defineConfig({
             icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
           },
           {
-            name: "Widgets",
-            short_name: "Widgets",
-            url: "/widgets",
-            icons: [{ src: "pwa-192x192.png", sizes: "192x192", type: "image/png" }],
-          },
-          {
             name: "History",
             short_name: "History",
             url: "/history",
