@@ -1683,6 +1683,12 @@ option {
   fill: var(--paper);
 }
 
+.widget .pip-pot,
+.widget .pip-rim {
+  stroke: color-mix(in srgb, var(--tone-dark) 45%, transparent);
+  stroke-width: 2.4;
+}
+
 .pip-face {
   fill: var(--pip-ink);
 }
@@ -2308,8 +2314,8 @@ option {
   min-height: 170px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  gap: 4px;
   padding: 12px;
 }
 
@@ -2350,19 +2356,20 @@ option {
 
 .today-top {
   display: flex;
-  align-items: flex-start;
+  flex: 1;
+  align-items: center;
   gap: 12px;
   min-width: 0;
 }
 
 .today-board .ring-wrap {
-  width: 76px;
-  height: 76px;
-  margin-top: 36px;
+  width: 84px;
+  height: 84px;
+  margin-top: 0;
 }
 
 .today-board .kcal-ring-pct {
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .today-num {
@@ -2375,7 +2382,7 @@ option {
 
 .today-kcal {
   font-family: var(--font-mono);
-  font-size: var(--fs-28);
+  font-size: 32px;
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -2476,17 +2483,20 @@ option {
 }
 
 .widget--small .today-board {
-  gap: 6px;
+  justify-content: center;
+  gap: 12px;
 }
 
 .widget--small .today-top {
+  flex: none;
+  align-items: center;
   gap: 8px;
 }
 
 .widget--small .today-board .ring-wrap {
   width: 44px;
   height: 44px;
-  margin-top: 4px;
+  margin-top: 0;
 }
 
 .widget--small .today-board .kcal-ring-pct {
@@ -2589,6 +2599,7 @@ option {
 
 .widget--small .w-main {
   flex: none;
+  gap: 2px;
 }
 
 .widget-macros {
@@ -2644,15 +2655,21 @@ option {
 
 .widget--wide .w-pips {
   flex: none;
-  max-width: 150px;
+  max-width: 180px;
+  gap: 8px;
   justify-content: flex-end;
 }
 
 .w-pip {
-  width: 8px;
-  height: 16px;
+  width: 10px;
+  height: 20px;
   border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--on-canvas) 22%, transparent);
+}
+
+.widget--wide .w-pip {
+  width: 14px;
+  height: 28px;
 }
 
 .w-pip--on {
@@ -2668,6 +2685,11 @@ option {
 
 .widget--small .w-pip-stage {
   justify-content: flex-start;
+}
+
+.widget--wide .pip {
+  width: 64px;
+  height: 96px;
 }
 
 .w-weekdots {

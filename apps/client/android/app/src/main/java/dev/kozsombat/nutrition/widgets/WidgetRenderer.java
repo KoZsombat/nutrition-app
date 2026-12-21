@@ -23,19 +23,13 @@ public final class WidgetRenderer {
     private WidgetRenderer() {}
 
     public static int layoutFor(String type, boolean wide) {
-        if (WidgetCatalog.TYPE_TODAY.equals(type)) {
-            return wide ? R.layout.widget_today_wide : R.layout.widget_today_small;
+        if (!WidgetCatalog.TYPE_TODAY.equals(type)
+                && !WidgetCatalog.TYPE_WATER.equals(type)
+                && !WidgetCatalog.TYPE_STREAK.equals(type)
+                && !WidgetCatalog.TYPE_WEEK.equals(type)) {
+            throw new IllegalArgumentException("unknown widget type: " + type);
         }
-        if (WidgetCatalog.TYPE_WATER.equals(type)) {
-            return wide ? R.layout.widget_water_wide : R.layout.widget_water_small;
-        }
-        if (WidgetCatalog.TYPE_STREAK.equals(type)) {
-            return wide ? R.layout.widget_streak_wide : R.layout.widget_streak_small;
-        }
-        if (WidgetCatalog.TYPE_WEEK.equals(type)) {
-            return wide ? R.layout.widget_week_wide : R.layout.widget_week_small;
-        }
-        throw new IllegalArgumentException("unknown widget type: " + type);
+        return R.layout.widget_base;
     }
 
     public static int previewLayoutFor(String type) {
@@ -50,56 +44,41 @@ public final class WidgetRenderer {
             Context context, String type, WidgetSnapshot s, boolean wide, int widthPx, int heightPx) {
         RemoteViews views = new RemoteViews(context.getPackageName(), layoutFor(type, wide));
         float density = context.getResources().getDisplayMetrics().density;
-        int w = widthPx > 0 ? widthPx : Math.round((wide ? 280f : 150f) * density);
-        int h = heightPx > 0 ? heightPx : Math.round((wide ? 140f : 150f) * density);
+
+        // RemoteViews layouts are inflated with the launcher's density while Canvas bitmaps use
+        // the app's. Render the whole widget to one bitmap in the app's CSS pixel space so the
+        // home widget keeps the same typography and proportions as the in-app preview.
+        int screenWidthPx = context.getResources().getDisplayMetrics().widthPixels;
+        float pageCssWidth = Math.min(screenWidthPx / density, 720f) - 32f;
+        float cssWidth = wide ? pageCssWidth : (pageCssWidth - 12f) / 2f;
+        float aspect =
+                widthPx > 0 && heightPx > 0
+                        ? heightPx / (float) widthPx
+                        : (wide ? 3f / 5f : 1f);
+        aspect = Math.max(0.5f, Math.min(2.5f, aspect));
+        float cssHeight = cssWidth * aspect;
+        int bitmapWidth = Math.max(64, Math.round(cssWidth * density));
+        int bitmapHeight = Math.max(64, Math.round(cssHeight * density));
+        float scale = bitmapWidth / cssWidth;
+
+        Bitmap bitmap;
+        Canvas canvas;
         if (WidgetCatalog.TYPE_TODAY.equals(type)) {
-            views.setImageViewBitmap(R.id.widget_scene, drawTodayScene(s, w, h, density, wide));
-            renderToday(context, views, s, wide, w, density);
+            bitmap = drawTodayScene(s, bitmapWidth, bitmapHeight, scale, wide);
+            canvas = new Canvas(bitmap);
+            canvas.save();
+            canvas.scale(scale, scale);
+            drawTodayContent(canvas, context, s, cssWidth, cssHeight, wide);
+            canvas.restore();
         } else {
-            views.setImageViewBitmap(R.id.widget_scene, drawScene(s, w, h, density, wide));
-
-            // In-app widget text tokens: --on-canvas for the big value, --on-canvas-muted for labels.
-            views.setTextColor(R.id.widget_label, s.colorOnCanvasMuted());
-            views.setTextColor(R.id.widget_big, s.colorOnCanvas());
-            views.setTextColor(R.id.widget_sub, s.colorOnCanvasMuted());
-            int bottomId;
-            if (WidgetCatalog.TYPE_WATER.equals(type)) bottomId = R.id.widget_pips;
-            else if (WidgetCatalog.TYPE_STREAK.equals(type)) bottomId = R.id.widget_pip;
-            else bottomId = R.id.widget_week;
-            views.setViewVisibility(bottomId, View.VISIBLE);
-
-            if (s.isPlaceholder()) {
-                views.setTextViewText(R.id.widget_label, labelFor(type));
-                views.setTextViewText(R.id.widget_big, "—");
-                if (!WidgetCatalog.TYPE_STREAK.equals(type)) {
-                    views.setTextViewText(R.id.widget_unit, "");
-                }
-                views.setTextViewText(R.id.widget_sub, "Open Nutrition App to sync");
-                views.setViewVisibility(bottomId, View.GONE);
-            } else if (WidgetCatalog.TYPE_WATER.equals(type)) {
-                views.setTextViewText(R.id.widget_label, "Water");
-                views.setTextViewText(R.id.widget_big, String.format(Locale.US, "%.2f", s.water));
-                views.setTextViewText(R.id.widget_unit, "L");
-                views.setTextColor(R.id.widget_unit, s.colorOnCanvasMuted());
-                views.setTextViewText(
-                        R.id.widget_sub, String.format(Locale.US, "of %.2f L goal", s.waterGoal));
-                views.setImageViewBitmap(R.id.widget_pips, drawPips(s, density));
-            } else if (WidgetCatalog.TYPE_STREAK.equals(type)) {
-                views.setTextViewText(R.id.widget_label, "Streak");
-                views.setTextViewText(
-                        R.id.widget_big,
-                        s.streak + (s.streak == 1 ? " day" : " days") + (s.resting ? " · rest" : ""));
-                String week = s.weekLogged + " of " + s.weekGoal + " days this week";
-                views.setTextViewText(R.id.widget_sub, week);
-                views.setImageViewBitmap(R.id.widget_pip, drawPip(s, density));
-            } else {
-                views.setTextViewText(R.id.widget_label, "This week");
-                views.setTextViewText(R.id.widget_big, s.weekLogged + " of " + s.weekGoal);
-                views.setTextViewText(R.id.widget_sub, "days logged this week");
-                views.setImageViewBitmap(
-                        R.id.widget_week, drawWeek(s, w, density, wide, context));
-            }
+            bitmap = drawScene(s, bitmapWidth, bitmapHeight, scale, wide);
+            canvas = new Canvas(bitmap);
+            canvas.save();
+            canvas.scale(scale, scale);
+            drawTileContent(canvas, context, type, s, cssWidth, cssHeight, wide, scale);
+            canvas.restore();
         }
+        views.setImageViewBitmap(R.id.widget_root, bitmap);
 
         // Tapping any widget opens the app on Today
         android.content.Intent launch = new android.content.Intent(context, MainActivity.class);
@@ -113,158 +92,6 @@ public final class WidgetRenderer {
         return views;
     }
 
-    private static void renderToday(
-            Context context,
-            RemoteViews views,
-            WidgetSnapshot s,
-            boolean wide,
-            int widthPx,
-            float density) {
-        views.setTextColor(R.id.widget_big, s.colorOnCanvas());
-        views.setTextColor(R.id.widget_unit, s.colorOnCanvasMuted());
-        views.setTextColor(R.id.widget_sub, s.colorOnCanvasMuted());
-        views.setTextColor(R.id.widget_p_label, s.colorOnCanvasMuted());
-        views.setTextColor(R.id.widget_c_label, s.colorOnCanvasMuted());
-        views.setTextColor(R.id.widget_f_label, s.colorOnCanvasMuted());
-        views.setTextColor(R.id.widget_p_value, s.colorOnCanvas());
-        views.setTextColor(R.id.widget_c_value, s.colorOnCanvas());
-        views.setTextColor(R.id.widget_f_value, s.colorOnCanvas());
-
-        if (s.isPlaceholder()) {
-            views.setTextViewText(R.id.widget_big, "—");
-            views.setTextViewText(R.id.widget_unit, "");
-            views.setTextViewText(R.id.widget_sub, "Open Nutrition App to sync");
-            views.setViewVisibility(R.id.widget_ring, View.GONE);
-            views.setViewVisibility(R.id.widget_chip, View.GONE);
-            views.setViewVisibility(R.id.widget_bottom, View.GONE);
-            return;
-        }
-
-        views.setViewVisibility(R.id.widget_ring, View.VISIBLE);
-        views.setViewVisibility(R.id.widget_bottom, View.VISIBLE);
-        int pct = s.kcalGoal > 0 ? Math.round(s.kcal * 100f / s.kcalGoal) : 0;
-        Typeface mono = context.getResources().getFont(R.font.jetbrains_mono_semibold);
-        Typeface bodySemi = context.getResources().getFont(R.font.inter_semibold);
-        views.setImageViewBitmap(
-                R.id.widget_ring, drawRing(s, pct, density, Math.round((wide ? 76f : 44f) * density), mono));
-        views.setTextViewText(R.id.widget_big, formatInt(s.kcal));
-        views.setTextViewText(R.id.widget_unit, "kcal");
-        views.setTextViewText(
-                R.id.widget_sub,
-                s.kcalGoal > 0 ? "of " + formatInt(s.kcalGoal) + " kcal goal" : "No daily goal set");
-
-        if (s.kcalGoal > 0) {
-            views.setViewVisibility(R.id.widget_chip, View.VISIBLE);
-            views.setImageViewBitmap(
-                    R.id.widget_chip, drawChip(s, pct > 100, density, bodySemi, wide));
-        } else {
-            views.setViewVisibility(R.id.widget_chip, View.GONE);
-        }
-
-        views.setTextViewText(R.id.widget_p_label, "Protein");
-        views.setTextViewText(R.id.widget_c_label, "Carbs");
-        views.setTextViewText(R.id.widget_f_label, "Fat");
-        views.setTextViewText(R.id.widget_p_value, macroValue(s.protein, s.proteinGoal));
-        views.setTextViewText(R.id.widget_c_value, macroValue(s.carbs, s.carbsGoal));
-        views.setTextViewText(R.id.widget_f_value, macroValue(s.fat, s.fatGoal));
-        float contentWdp = widthPx / density - (wide ? 32f : 24f);
-        float gapDp = wide ? 12f : 6f;
-        float colWdp = Math.max(8f, (contentWdp - gapDp * 2f) / 3f);
-        int barWidth = Math.max(8, Math.round(colWdp * density));
-        int barHeight = Math.max(2, Math.round((wide ? 4f : 3f) * density));
-        views.setImageViewBitmap(
-                R.id.widget_p_bar,
-                drawBar(s.colorProtein(), s.colorOnCanvas(), ratio(s.protein, s.proteinGoal), barWidth, barHeight));
-        views.setImageViewBitmap(
-                R.id.widget_c_bar,
-                drawBar(s.colorCarbs(), s.colorOnCanvas(), ratio(s.carbs, s.carbsGoal), barWidth, barHeight));
-        views.setImageViewBitmap(
-                R.id.widget_f_bar,
-                drawBar(s.colorFat(), s.colorOnCanvas(), ratio(s.fat, s.fatGoal), barWidth, barHeight));
-    }
-
-    private static String macroValue(float current, float goal) {
-        return Math.round(current) + "/" + (goal > 0 ? Math.round(goal) : "—") + " g";
-    }
-
-    private static Bitmap drawRing(
-            WidgetSnapshot s, int pct, float density, int sizePx, Typeface mono) {
-        int size = Math.max(8, sizePx);
-        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        float sc = size / 120f;
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(10f * sc);
-        p.setColor(withAlpha(s.colorOnCanvas(), 0x2E));
-        c.drawCircle(60f * sc, 60f * sc, 48f * sc, p);
-        float sweep = Math.max(0f, Math.min(100f, pct)) * 3.6f;
-        if (sweep > 0f) {
-            p.setColor(pct > 100 ? s.colorSun() : s.colorMain());
-            c.drawArc(
-                    new RectF(12f * sc, 12f * sc, 108f * sc, 108f * sc), -90f, sweep, false, p);
-        }
-        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-        t.setColor(s.colorOnCanvas());
-        t.setTypeface(mono);
-        t.setTextAlign(Paint.Align.CENTER);
-        t.setTextSize(size * (size <= 170f ? 0.24f : 0.20f));
-        Paint.FontMetrics fm = t.getFontMetrics();
-        float baseline = 60f * sc - (fm.ascent + fm.descent) / 2f;
-        c.drawText(pct + "%", 60f * sc, baseline, t);
-        return bmp;
-    }
-
-    private static Bitmap drawChip(
-            WidgetSnapshot s, boolean over, float density, Typeface bodySemi, boolean wide) {
-        String label = over ? "Over goal" : "On track";
-        int color = over ? s.colorSun() : s.colorMain();
-        float u = (wide ? 1f : 0.72f) * density;
-        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-        t.setTypeface(bodySemi);
-        t.setTextSize(11f * u);
-        float padX = 8f * u;
-        float iconW = 8f * u;
-        float gap = 4f * u;
-        int h = Math.max(4, Math.round(20f * u));
-        int w =
-                Math.max(
-                        h,
-                        Math.round(
-                                padX * 2f + iconW + gap + t.measureText(label)));
-        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(withAlpha(color, 0x29));
-        c.drawRoundRect(new RectF(0f, 0f, w, h), h / 2f, h / 2f, bg);
-        Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG);
-        icon.setColor(color);
-        icon.setStyle(Paint.Style.STROKE);
-        icon.setStrokeWidth(1.6f * u);
-        icon.setStrokeCap(Paint.Cap.ROUND);
-        float cx = padX + iconW / 2f;
-        float cy = h / 2f;
-        Path mark = new Path();
-        if (over) {
-            mark.moveTo(cx - 2.2f * u, cy - 3f * u);
-            mark.lineTo(cx - 2.2f * u, cy + 0.8f * u);
-            c.drawPath(mark, icon);
-            icon.setStyle(Paint.Style.FILL);
-            c.drawCircle(cx - 2.2f * u, cy + 3.2f * u, 0.9f * u, icon);
-        } else {
-            mark.moveTo(cx - 3f * u, cy + 0.2f * u);
-            mark.lineTo(cx - 1f * u, cy + 2.2f * u);
-            mark.lineTo(cx + 3.2f * u, cy - 2.2f * u);
-            c.drawPath(mark, icon);
-        }
-        t.setColor(color);
-        t.setTextAlign(Paint.Align.LEFT);
-        Paint.FontMetrics fm = t.getFontMetrics();
-        float baseline = cy - (fm.ascent + fm.descent) / 2f;
-        c.drawText(label, padX + iconW + gap, baseline, t);
-        return bmp;
-    }
 
     private static String labelFor(String type) {
         if (WidgetCatalog.TYPE_WATER.equals(type)) return "Water";
@@ -284,6 +111,650 @@ public final class WidgetRenderer {
 
     private static String formatInt(int value) {
         return String.format(Locale.US, "%,d", value);
+    }
+
+    private static Paint textPaint(Typeface typeface, float size, int color) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(typeface);
+        p.setTextSize(size);
+        p.setColor(color);
+        return p;
+    }
+
+    private static float baselineForTop(Paint p, float top, float lineHeight) {
+        Paint.FontMetrics fm = p.getFontMetrics();
+        return top + (lineHeight - (fm.descent - fm.ascent)) / 2f - fm.ascent;
+    }
+
+    private static float centeredBaseline(Paint p, float centerY) {
+        Paint.FontMetrics fm = p.getFontMetrics();
+        return centerY - (fm.ascent + fm.descent) / 2f;
+    }
+
+    private static String ellipsize(Paint p, String text, float maxWidth) {
+        if (maxWidth <= 0f) return "";
+        if (p.measureText(text) <= maxWidth) return text;
+        String ellipsis = "…";
+        if (p.measureText(ellipsis) > maxWidth) return "";
+        int lo = 0;
+        int hi = text.length();
+        while (lo < hi) {
+            int mid = (lo + hi + 1) / 2;
+            if (p.measureText(text.substring(0, mid) + ellipsis) <= maxWidth) lo = mid;
+            else hi = mid - 1;
+        }
+        return text.substring(0, lo).trim() + ellipsis;
+    }
+
+    private static void drawEllipsized(
+            Canvas c, Paint p, String text, float x, float baseline, float maxWidth) {
+        c.drawText(ellipsize(p, text, maxWidth), x, baseline, p);
+    }
+
+    private static int wrappedLineCount(Paint p, String text, float maxWidth) {
+        String[] words = text.split(" ");
+        StringBuilder line = new StringBuilder();
+        int lines = 1;
+        for (String word : words) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && p.measureText(candidate) > maxWidth) {
+                lines++;
+                line.setLength(0);
+                line.append(word);
+            } else {
+                line.setLength(0);
+                line.append(candidate);
+            }
+        }
+        return lines;
+    }
+
+    private static void drawWrapped(
+            Canvas c,
+            Paint p,
+            String text,
+            float x,
+            float top,
+            float lineHeight,
+            float maxWidth) {
+        String[] words = text.split(" ");
+        StringBuilder line = new StringBuilder();
+        float y = top;
+        for (String word : words) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && p.measureText(candidate) > maxWidth) {
+                c.drawText(ellipsize(p, line.toString(), maxWidth), x, baselineForTop(p, y, lineHeight), p);
+                y += lineHeight;
+                line.setLength(0);
+                line.append(word);
+            } else {
+                line.setLength(0);
+                line.append(candidate);
+            }
+        }
+        if (line.length() > 0) {
+            c.drawText(
+                    ellipsize(p, line.toString(), maxWidth),
+                    x,
+                    baselineForTop(p, y, lineHeight),
+                    p);
+        }
+    }
+
+    private static void drawTodayContent(
+            Canvas c,
+            Context context,
+            WidgetSnapshot s,
+            float width,
+            float height,
+            boolean wide) {
+        Typeface inter400 = context.getResources().getFont(R.font.inter_regular);
+        Typeface inter500 = context.getResources().getFont(R.font.inter_medium);
+        Typeface inter600 = context.getResources().getFont(R.font.inter_semibold);
+        Typeface mono500 = context.getResources().getFont(R.font.jetbrains_mono_medium);
+        Typeface mono600 = context.getResources().getFont(R.font.jetbrains_mono_semibold);
+
+        float pad = wide ? 16f : 12f;
+        float ringSize = wide ? 84f : 44f;
+        float topGap = wide ? 12f : 8f;
+        float numX = pad + ringSize + topGap;
+        float numWidth = Math.max(8f, width - pad - numX);
+        float kcalSize = wide ? 32f : 20f;
+        float kcalLine = kcalSize * 1.05f;
+        float goalSize = wide ? 12f : 10f;
+        float goalLine = goalSize * 1.35f;
+        float unitSize = wide ? 12f : 10f;
+        float chipFont = wide ? 12f : 9f;
+        float chipHeight = chipFont * 1.2f + (wide ? 3f : 2f) * 2f;
+        float numGap = wide ? 3f : 1f;
+        float chipGap = wide ? 3f : 1f;
+        float chipMargin = wide ? 2f : 1f;
+
+        Paint kcalPaint = textPaint(mono600, kcalSize, s.colorOnCanvas());
+        kcalPaint.setLetterSpacing(-0.02f);
+        Paint unitPaint = textPaint(inter500, unitSize, s.colorOnCanvasMuted());
+        Paint goalPaint = textPaint(inter400, goalSize, s.colorOnCanvasMuted());
+
+        if (s.isPlaceholder()) {
+            float subSize = wide ? 12f : 10f;
+            Paint subPaint = textPaint(inter400, subSize, s.colorOnCanvasMuted());
+            float subLine = subSize * 1.35f;
+            float blockH = kcalLine + (wide ? 4f : 1f) + subLine;
+            float centerY = height / 2f;
+            float kcalTop = centerY - blockH / 2f;
+            c.drawText("—", numX, baselineForTop(kcalPaint, kcalTop, kcalLine), kcalPaint);
+            float subTop = kcalTop + kcalLine + (wide ? 4f : 1f);
+            drawEllipsized(
+                    c,
+                    subPaint,
+                    "Open Nutrition App to sync",
+                    numX,
+                    baselineForTop(subPaint, subTop, subLine),
+                    numWidth);
+            return;
+        }
+
+        int pct = s.kcalGoal > 0 ? Math.round(s.kcal * 100f / s.kcalGoal) : 0;
+        float macroGapV = wide ? 3f : 2f;
+        float labelSize = wide ? 12f : 9f;
+        float labelLine = labelSize * 1.25f;
+        float valSize = wide ? 12f : 8f;
+        float valLine = valSize * 1.25f;
+        float barHeight = wide ? 4f : 3f;
+        float columnGap = wide ? 12f : 6f;
+        float macrosHeight = labelLine + macroGapV + valLine + macroGapV + barHeight;
+
+        float textHeight =
+                kcalLine
+                        + numGap
+                        + goalLine
+                        + (s.kcalGoal > 0 ? chipGap + chipMargin + chipHeight : 0f);
+        float topHeight = Math.max(ringSize, textHeight);
+        float ringTop;
+        float textTop;
+        float macrosTop;
+        if (wide) {
+            float boardTop = pad;
+            float boardBottom = height - pad - macrosHeight;
+            float centerY = (boardTop + boardBottom) / 2f;
+            ringTop = centerY - ringSize / 2f;
+            textTop = centerY - textHeight / 2f;
+            macrosTop = height - pad - macrosHeight;
+        } else {
+            float innerHeight = height - pad * 2f;
+            float totalHeight = topHeight + 12f + macrosHeight;
+            float startY = pad + Math.max(0f, (innerHeight - totalHeight) / 2f);
+            float centerY = startY + topHeight / 2f;
+            ringTop = centerY - ringSize / 2f;
+            textTop = centerY - textHeight / 2f;
+            macrosTop = startY + topHeight + 12f;
+        }
+        drawKcalRing(c, s, pct, pad, ringTop, ringSize, wide, mono600);
+
+        float kcalBaseline = baselineForTop(kcalPaint, textTop, kcalLine);
+        c.save();
+        c.clipRect(numX, textTop - kcalSize, numX + numWidth, textTop + kcalLine + kcalSize);
+        String kcalText = formatInt(s.kcal);
+        c.drawText(kcalText, numX, kcalBaseline, kcalPaint);
+        float numberWidth = kcalPaint.measureText(kcalText);
+        kcalPaint.setLetterSpacing(0f);
+        c.drawText(" kcal", numX + numberWidth + 2f, kcalBaseline, unitPaint);
+        c.restore();
+
+        float goalTop = textTop + kcalLine + numGap;
+        String goalText =
+                s.kcalGoal > 0
+                        ? "of " + formatInt(s.kcalGoal) + " kcal goal"
+                        : "No daily goal set";
+        drawEllipsized(
+                c,
+                goalPaint,
+                goalText,
+                numX,
+                baselineForTop(goalPaint, goalTop, goalLine),
+                numWidth);
+
+        if (s.kcalGoal > 0) {
+            float chipTop = goalTop + goalLine + chipGap + chipMargin;
+            drawTodayChip(c, s, pct > 100, numX, chipTop, wide, inter600);
+        }
+
+        float macroGap = macroGapV;
+        float boardWidth = width - pad * 2f;
+        float columnWidth = Math.max(4f, (boardWidth - columnGap * 2f) / 3f);
+        String[] labels = {"Protein", "Carbs", "Fat"};
+        float[] currents = {s.protein, s.carbs, s.fat};
+        float[] goals = {s.proteinGoal, s.carbsGoal, s.fatGoal};
+        int[] colors = {s.colorProtein(), s.colorCarbs(), s.colorFat()};
+        Paint labelPaint = textPaint(inter400, labelSize, s.colorOnCanvasMuted());
+
+        for (int i = 0; i < 3; i++) {
+            float x = pad + i * (columnWidth + columnGap);
+            c.drawText(
+                    ellipsize(labelPaint, labels[i], columnWidth),
+                    x,
+                    baselineForTop(labelPaint, macrosTop, labelLine),
+                    labelPaint);
+            float valueTop = macrosTop + labelLine + macroGap;
+            drawMacroValue(
+                    c,
+                    x,
+                    valueTop,
+                    valSize,
+                    valLine,
+                    columnWidth,
+                    currents[i],
+                    goals[i],
+                    s.colorOnCanvas(),
+                    mono600,
+                    mono500);
+            float barTop = valueTop + valLine + macroGap;
+            Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            barPaint.setColor(withAlpha(s.colorOnCanvas(), 0x2E));
+            float radius = barHeight / 2f;
+            c.drawRoundRect(
+                    new RectF(x, barTop, x + columnWidth, barTop + barHeight),
+                    radius,
+                    radius,
+                    barPaint);
+            float fillRatio = ratio(currents[i], goals[i]);
+            if (fillRatio > 0f) {
+                barPaint.setColor(colors[i]);
+                c.drawRoundRect(
+                        new RectF(x, barTop, x + columnWidth * fillRatio, barTop + barHeight),
+                        radius,
+                        radius,
+                        barPaint);
+            }
+        }
+    }
+
+    private static void drawKcalRing(
+            Canvas c,
+            WidgetSnapshot s,
+            int pct,
+            float x,
+            float y,
+            float size,
+            boolean wide,
+            Typeface mono) {
+        float centerX = x + size / 2f;
+        float centerY = y + size / 2f;
+        float unit = size / 120f;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(10f * unit);
+        p.setColor(withAlpha(s.colorOnCanvas(), 0x2E));
+        c.drawCircle(centerX, centerY, 48f * unit, p);
+        float sweep = Math.max(0f, Math.min(100f, pct)) * 3.6f;
+        if (sweep > 0f) {
+            p.setColor(pct > 100 ? s.colorSun() : s.colorMain());
+            c.drawArc(
+                    new RectF(
+                            centerX - 48f * unit,
+                            centerY - 48f * unit,
+                            centerX + 48f * unit,
+                            centerY + 48f * unit),
+                    -90f,
+                    sweep,
+                    false,
+                    p);
+        }
+        Paint t = textPaint(mono, wide ? 16f : 10f, s.colorOnCanvas());
+        t.setTextAlign(Paint.Align.CENTER);
+        c.drawText(Math.round(pct) + "%", centerX, centeredBaseline(t, centerY), t);
+    }
+
+    private static void drawMacroValue(
+            Canvas c,
+            float x,
+            float top,
+            float size,
+            float lineHeight,
+            float maxWidth,
+            float current,
+            float goal,
+            int color,
+            Typeface monoBold,
+            Typeface monoMedium) {
+        Paint bold = textPaint(monoBold, size, color);
+        Paint medium = textPaint(monoMedium, size, color);
+        String currentText = String.valueOf(Math.round(current));
+        String restText = "/" + (goal > 0 ? Math.round(goal) : "—") + " g";
+        float baseline = baselineForTop(bold, top, lineHeight);
+        c.save();
+        c.clipRect(x, top - size, x + maxWidth, top + lineHeight + size);
+        c.drawText(currentText, x, baseline, bold);
+        c.drawText(restText, x + bold.measureText(currentText), baseline, medium);
+        c.restore();
+    }
+
+    private static void drawTodayChip(
+            Canvas c,
+            WidgetSnapshot s,
+            boolean over,
+            float x,
+            float y,
+            boolean wide,
+            Typeface interSemi) {
+        String label = over ? "Over goal" : "On track";
+        int color = over ? s.colorSun() : s.colorMain();
+        float fontSize = wide ? 12f : 9f;
+        float lineHeight = fontSize * 1.2f;
+        float padY = wide ? 3f : 2f;
+        float padX = wide ? 8f : 6f;
+        float iconSize = wide ? 12f : 9f;
+        float gap = wide ? 4f : 3f;
+        Paint t = textPaint(interSemi, fontSize, color);
+        float textWidth = t.measureText(label);
+        float height = lineHeight + padY * 2f;
+        float width = padX * 2f + iconSize + gap + textWidth;
+
+        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bg.setColor(withAlpha(color, 0x29));
+        c.drawRoundRect(new RectF(x, y, x + width, y + height), height / 2f, height / 2f, bg);
+
+        float iconX = x + padX;
+        float iconY = y + (height - iconSize) / 2f;
+        float k = iconSize / 24f;
+        Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG);
+        icon.setColor(color);
+        icon.setStyle(Paint.Style.STROKE);
+        icon.setStrokeWidth(2f * k);
+        icon.setStrokeCap(Paint.Cap.ROUND);
+        icon.setStrokeJoin(Paint.Join.ROUND);
+        if (over) {
+            Path mark = new Path();
+            mark.moveTo(iconX + 12f * k, iconY + 5f * k);
+            mark.lineTo(iconX + 12f * k, iconY + 13f * k);
+            c.drawPath(mark, icon);
+            icon.setStyle(Paint.Style.FILL);
+            c.drawCircle(iconX + 12f * k, iconY + 18f * k, 1.3f * k, icon);
+        } else {
+            Path mark = new Path();
+            mark.moveTo(iconX + 20f * k, iconY + 6f * k);
+            mark.lineTo(iconX + 9f * k, iconY + 17f * k);
+            mark.lineTo(iconX + 4f * k, iconY + 12f * k);
+            c.drawPath(mark, icon);
+        }
+        c.drawText(label, iconX + iconSize + gap, centeredBaseline(t, y + height / 2f), t);
+    }
+
+    private static void drawTileContent(
+            Canvas c,
+            Context context,
+            String type,
+            WidgetSnapshot s,
+            float width,
+            float height,
+            boolean wide,
+            float scale) {
+        Typeface inter400 = context.getResources().getFont(R.font.inter_regular);
+        Typeface inter500 = context.getResources().getFont(R.font.inter_medium);
+        Typeface inter600 = context.getResources().getFont(R.font.inter_semibold);
+        Typeface mono600 = context.getResources().getFont(R.font.jetbrains_mono_semibold);
+
+        float pad = wide ? 16f : 12f;
+        float gap = wide ? 12f : 8f;
+        float labelSize = 12f;
+        float labelLine = labelSize * 1.3f;
+        float bigSize = wide ? 28f : 24f;
+        float bigLine = bigSize * 1.05f;
+        float subSize = 12f;
+        float subLine = subSize * 1.4f;
+
+        String label;
+        String value;
+        String unit = null;
+        String sub;
+        float bottomWidth;
+        float pipWidthCss = wide ? 64f : 44f;
+        float pipHeightCss = wide ? 96f : 66f;
+        if (WidgetCatalog.TYPE_WATER.equals(type)) {
+            label = "Water";
+            value = s.isPlaceholder() ? "—" : String.format(Locale.US, "%.2f", s.water);
+            unit = s.isPlaceholder() ? null : "L";
+            sub =
+                    s.isPlaceholder()
+                            ? "Open Nutrition App to sync"
+                            : String.format(Locale.US, "of %.2f L goal", s.waterGoal);
+            bottomWidth = wide ? Math.min(180f, pipsWidth(s, true)) : 0f;
+        } else if (WidgetCatalog.TYPE_STREAK.equals(type)) {
+            label = "Streak";
+            value =
+                    s.isPlaceholder()
+                            ? "—"
+                            : s.streak
+                                    + (s.streak == 1 ? " day" : " days")
+                                    + (s.resting ? " · rest" : "");
+            sub =
+                    s.isPlaceholder()
+                            ? "Open Nutrition App to sync"
+                            : s.weekLogged + " of " + s.weekGoal + " days this week";
+            bottomWidth = wide ? pipWidthCss : 0f;
+        } else {
+            label = "This week";
+            value = s.isPlaceholder() ? "—" : s.weekLogged + " of " + s.weekGoal;
+            sub = s.isPlaceholder() ? "Open Nutrition App to sync" : "days logged this week";
+            bottomWidth = wide ? 144f : 0f;
+        }
+
+        float mainWidth = wide ? width - pad * 2f - bottomWidth - gap : width - pad * 2f;
+        float mainGap = wide ? 4f : 2f;
+        Paint labelPaint = textPaint(inter600, labelSize, s.colorOnCanvasMuted());
+        Paint bigPaint = textPaint(mono600, bigSize, s.colorOnCanvas());
+        Paint subPaint = textPaint(inter400, subSize, s.colorOnCanvasMuted());
+
+        int subLines = wrappedLineCount(subPaint, sub, mainWidth);
+        float mainHeight = labelLine + mainGap + bigLine + mainGap + subLines * subLine;
+
+        float waterPipHeight =
+                waterPipsHeight(s, wide ? Math.min(180f, width - pad * 2f) : width - pad * 2f, wide);
+        float weekDiameter = weekDiameter(width, pad);
+        float graphicHeight =
+                WidgetCatalog.TYPE_WATER.equals(type)
+                        ? waterPipHeight
+                        : WidgetCatalog.TYPE_STREAK.equals(type) ? pipHeightCss : weekDiameter;
+        float smallGap = 4f;
+
+        float top;
+        float graphicTop;
+        if (wide) {
+            top = (height - mainHeight) / 2f;
+            graphicTop =
+                    WidgetCatalog.TYPE_WATER.equals(type)
+                            ? (height - waterPipHeight) / 2f
+                            : WidgetCatalog.TYPE_STREAK.equals(type)
+                                    ? (height - pipHeightCss) / 2f
+                                    : height / 2f - weekDiameter / 2f;
+        } else if (s.isPlaceholder()) {
+            top = pad + Math.max(0f, (height - pad * 2f - mainHeight) / 2f);
+            graphicTop = top + mainHeight;
+        } else {
+            float inner = height - pad * 2f;
+            float total = mainHeight + smallGap + graphicHeight;
+            top = pad + Math.max(0f, (inner - total) / 2f);
+            graphicTop = top + mainHeight + smallGap;
+        }
+
+        c.drawText(
+                ellipsize(labelPaint, label, mainWidth),
+                pad,
+                baselineForTop(labelPaint, top, labelLine),
+                labelPaint);
+        float bigTop = top + labelLine + mainGap;
+        float bigBaseline = baselineForTop(bigPaint, bigTop, bigLine);
+        if (unit != null) {
+            float valueWidth = bigPaint.measureText(value);
+            c.save();
+            c.clipRect(pad, bigTop - bigSize, pad + mainWidth, bigTop + bigLine + bigSize);
+            c.drawText(value, pad, bigBaseline, bigPaint);
+            Paint unitPaint = textPaint(inter500, 12f, s.colorOnCanvasMuted());
+            c.drawText(unit, pad + valueWidth + 2f, bigBaseline, unitPaint);
+            c.restore();
+        } else {
+            drawEllipsized(c, bigPaint, value, pad, bigBaseline, mainWidth);
+        }
+        float subTop = bigTop + bigLine + mainGap;
+        drawWrapped(c, subPaint, sub, pad, subTop, subLine, mainWidth);
+
+        if (s.isPlaceholder()) return;
+
+        if (WidgetCatalog.TYPE_WATER.equals(type)) {
+            drawWaterPips(
+                    c,
+                    s,
+                    pad,
+                    graphicTop,
+                    wide ? width - pad : pad,
+                    wide ? Math.min(180f, width - pad * 2f) : width - pad * 2f,
+                    wide);
+        } else if (WidgetCatalog.TYPE_STREAK.equals(type)) {
+            Bitmap pip = drawPip(s, scale, pipWidthCss, pipHeightCss);
+            float pipX = wide ? width - pad - pipWidthCss : pad;
+            c.drawBitmap(
+                    pip,
+                    null,
+                    new RectF(
+                            pipX,
+                            graphicTop,
+                            pipX + pipWidthCss,
+                            graphicTop + pipHeightCss),
+                    null);
+        } else {
+            drawWeekDots(
+                    c,
+                    s,
+                    pad,
+                    width,
+                    wide ? height / 2f : graphicTop + weekDiameter / 2f,
+                    wide,
+                    mono600);
+        }
+    }
+
+    private static float pipsWidth(WidgetSnapshot s, boolean wide) {
+        int goalBottles = Math.max(1, Math.min(12, Math.round(s.waterGoal / 0.25f)));
+        float width = wide ? 14f : 10f;
+        float gap = wide ? 8f : 4f;
+        return goalBottles * width + (goalBottles - 1) * gap;
+    }
+
+    private static float waterPipsHeight(WidgetSnapshot s, float maxWidth, boolean wide) {
+        int goalBottles = Math.max(1, Math.min(12, Math.round(s.waterGoal / 0.25f)));
+        float width = wide ? 14f : 10f;
+        float gap = wide ? 8f : 4f;
+        float height = wide ? 28f : 20f;
+        float totalWidth = pipsWidth(s, wide);
+        int perRow =
+                totalWidth <= maxWidth
+                        ? goalBottles
+                        : Math.max(1, (int) Math.floor((maxWidth + gap) / (width + gap)));
+        int rows = (goalBottles + perRow - 1) / perRow;
+        return rows * height + (rows - 1) * gap;
+    }
+
+    private static float weekDiameter(float width, float pad) {
+        float totalWidth = width - pad * 2f;
+        float cell = (totalWidth - 4f * 6f) / 7f;
+        return Math.min(cell, 18f);
+    }
+
+    private static void drawWaterPips(
+            Canvas c,
+            WidgetSnapshot s,
+            float x,
+            float y,
+            float rightEdge,
+            float maxWidth,
+            boolean wide) {
+        int bottles = Math.max(0, Math.round(s.water / 0.25f));
+        int goalBottles = Math.max(1, Math.min(12, Math.round(s.waterGoal / 0.25f)));
+        float pipWidth = wide ? 14f : 10f;
+        float pipHeight = wide ? 28f : 20f;
+        float gap = wide ? 8f : 4f;
+        float totalWidth = goalBottles * pipWidth + (goalBottles - 1) * gap;
+        int perRow = totalWidth <= maxWidth
+                ? goalBottles
+                : Math.max(1, (int) Math.floor((maxWidth + gap) / (pipWidth + gap)));
+        float startY = y;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        for (int i = 0; i < goalBottles; i++) {
+            int row = i / perRow;
+            int col = i % perRow;
+            int rowCount = Math.min(perRow, goalBottles - row * perRow);
+            float rowWidth = rowCount * pipWidth + (rowCount - 1) * gap;
+            float rowX = wide ? rightEdge - rowWidth : x;
+            float px = rowX + col * (pipWidth + gap);
+            float py = startY + row * (pipHeight + gap);
+            p.setColor(i < bottles ? s.colorWater() : withAlpha(s.colorOnCanvas(), 0x38));
+            c.drawRoundRect(
+                    new RectF(px, py, px + pipWidth, py + pipHeight),
+                    pipWidth / 2f,
+                    pipWidth / 2f,
+                    p);
+        }
+    }
+
+    private static void drawWeekDots(
+            Canvas c,
+            WidgetSnapshot s,
+            float pad,
+            float width,
+            float centerY,
+            boolean wide,
+            Typeface mono) {
+        float gap = 4f;
+        float startX;
+        float totalWidth;
+        if (wide) {
+            totalWidth = 144f;
+            startX = width - pad - totalWidth;
+        } else {
+            totalWidth = width - pad * 2f;
+            startX = pad;
+        }
+        float cell = (totalWidth - gap * 6f) / 7f;
+        float diameter = Math.min(cell, 18f);
+        float cy = centerY;
+        float stroke = 1.5f;
+        float radius = diameter / 2f - stroke / 2f;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint t = textPaint(mono, 12f, s.colorOnCanvas());
+        t.setTextAlign(Paint.Align.CENTER);
+        int onCanvas = s.colorOnCanvas();
+
+        for (int i = 0; i < 7; i++) {
+            float cx = startX + i * (cell + gap) + cell / 2f;
+            String status = i < s.weekStatus.length ? s.weekStatus[i] : "future";
+            int labelColor = onCanvas;
+            p.setPathEffect(null);
+            p.setStrokeWidth(stroke);
+            if ("done".equals(status)) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(s.colorMain());
+                c.drawCircle(cx, cy, diameter / 2f, p);
+                labelColor = s.colorOnMain();
+            } else if ("draft".equals(status)) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(onCanvas);
+                p.setPathEffect(new DashPathEffect(new float[] {3f, 2f}, 0f));
+                c.drawCircle(cx, cy, radius, p);
+            } else if ("rest".equals(status) || "future".equals(status)) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(withAlpha(onCanvas, 0x33));
+                c.drawCircle(cx, cy, radius, p);
+            } else {
+                p.setStyle(Paint.Style.STROKE);
+                p.setColor(withAlpha(onCanvas, 0x57));
+                c.drawCircle(cx, cy, radius, p);
+            }
+            p.setPathEffect(null);
+            t.setColor(labelColor);
+            String letter = i < s.weekLetters.length ? s.weekLetters[i] : "";
+            c.drawText(letter, cx, centeredBaseline(t, cy), t);
+        }
     }
 
     private static void drawLeaf(
@@ -567,105 +1038,12 @@ public final class WidgetRenderer {
         return bmp;
     }
 
-    private static Bitmap drawBar(
-            int fill, int onCanvas, float ratio, int width, int height) {
-        int w = Math.max(4, width);
-        int h = Math.max(2, height);
-        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float r = h / 2f;
-        p.setColor(withAlpha(onCanvas, 0x33));
-        c.drawRoundRect(new RectF(0f, 0f, w, h), r, r, p);
-        if (ratio > 0f) {
-            p.setColor(fill);
-            c.drawRoundRect(new RectF(0f, 0f, Math.max(h, w * ratio), h), r, r, p);
-        }
-        return bmp;
-    }
-
-    private static Bitmap drawPips(WidgetSnapshot s, float density) {
-        int bottles = Math.max(0, Math.round(s.water / 0.25f));
-        int goalBottles = Math.max(1, Math.min(12, Math.round(s.waterGoal / 0.25f)));
-        int gap = Math.max(1, Math.round(4f * density));
-        int pw = Math.max(2, Math.round(8f * density));
-        int h = Math.max(4, Math.round(16f * density));
-        int w = pw * goalBottles + gap * (goalBottles - 1);
-        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        int track = withAlpha(s.colorOnCanvas(), 0x38);
-        float radius = pw / 2f;
-        for (int i = 0; i < goalBottles; i++) {
-            float left = i * (pw + gap);
-            p.setColor(i < bottles ? s.colorWater() : track);
-            c.drawRoundRect(new RectF(left, 0f, left + pw, h), radius, radius, p);
-        }
-        return bmp;
-    }
-
-    private static Bitmap drawWeek(
-            WidgetSnapshot s, int widgetWidthPx, float density, boolean wide, Context context) {
-        int gap = Math.max(1, Math.round(4f * density));
-        int width =
-                wide
-                        ? Math.round(144f * density)
-                        : Math.max(84, widgetWidthPx - Math.round(24f * density));
-        int h = Math.max(4, Math.round(18f * density));
-        int cell = Math.max(1, (width - gap * 6) / 7);
-        int diameter = Math.min(cell, Math.round(18f * density));
-        float radius = diameter / 2f - Math.max(1f, density * 1.5f) / 2f;
-
-        Bitmap bmp = Bitmap.createBitmap(width, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float stroke = Math.max(1f, density * 1.5f);
-        p.setStrokeWidth(stroke);
-        p.setTypeface(context.getResources().getFont(R.font.jetbrains_mono_semibold));
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(11f * density);
-        Paint.FontMetrics fm = p.getFontMetrics();
-        int onCanvas = s.colorOnCanvas();
-
-        for (int i = 0; i < 7; i++) {
-            float cx = i * (cell + gap) + cell / 2f;
-            float cy = h / 2f;
-            String status = i < s.weekStatus.length ? s.weekStatus[i] : "future";
-            int labelColor = onCanvas;
-            p.setPathEffect(null);
-            if ("done".equals(status)) {
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(s.colorMain());
-                c.drawCircle(cx, cy, diameter / 2f, p);
-                labelColor = s.colorOnMain();
-            } else if ("draft".equals(status)) {
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(onCanvas);
-                p.setPathEffect(new DashPathEffect(new float[] {3f * density, 2f * density}, 0f));
-                c.drawCircle(cx, cy, radius, p);
-            } else if ("rest".equals(status) || "future".equals(status)) {
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(withAlpha(onCanvas, 0x33));
-                c.drawCircle(cx, cy, radius, p);
-            } else {
-                p.setStyle(Paint.Style.STROKE);
-                p.setColor(withAlpha(onCanvas, 0x57));
-                c.drawCircle(cx, cy, radius, p);
-            }
-            p.setPathEffect(null);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(labelColor);
-            float baseline = cy - (fm.ascent + fm.descent) / 2f;
-            String letter = i < s.weekLetters.length ? s.weekLetters[i] : "";
-            c.drawText(letter, cx, baseline, p);
-        }
-        return bmp;
-    }
 
     /** Pip the sprout, same 120×174 paths as StreakBand.tsx. */
-    private static Bitmap drawPip(WidgetSnapshot s, float density) {
-        int w = Math.max(8, Math.round(44f * density));
-        int h = Math.max(8, Math.round(66f * density));
+    private static Bitmap drawPip(
+            WidgetSnapshot s, float density, float cssWidth, float cssHeight) {
+        int w = Math.max(8, Math.round(cssWidth * density));
+        int h = Math.max(8, Math.round(cssHeight * density));
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         float scale = Math.min(w / 120f, h / 174f);
@@ -730,6 +1108,12 @@ public final class WidgetRenderer {
         pot.lineTo(82f, 162f);
         pot.quadTo(60f, 168f, 38f, 162f);
         pot.close();
+        c.drawPath(pot, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(2.4f);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setColor(withAlpha(s.colorToneDark(), 0x73));
+        c.drawRoundRect(new RectF(24f, 116f, 96f, 126f), 5f, 5f, p);
         c.drawPath(pot, p);
 
         p.setColor(s.colorPipInk());
