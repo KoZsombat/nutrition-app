@@ -1,4 +1,5 @@
 import { LuTriangleAlert } from "react-icons/lu";
+import ConfirmDialog from "../components/ConfirmDialog";
 import InlineError from "../components/InlineError";
 import ScreenSkeleton from "../components/ScreenSkeleton";
 import WidgetShell from "../components/widgets/WidgetShell";
@@ -29,7 +30,8 @@ export default function WidgetsPage() {
     refreshError,
     retryAll,
   } = useTodayData(userId);
-  const { sizes, nativeHint, canAdd, handleSize, handleAdd } = useWidgetActions(userId);
+  const { sizes, nativeHint, guide, canAdd, handleSize, handleAdd, dismissGuide } =
+    useWidgetActions(userId);
 
   if (!loadData || !profile || !intake) {
     if (loadError) {
@@ -94,6 +96,16 @@ export default function WidgetsPage() {
           onAction={retryAll}
         />
       )}
+
+      <ConfirmDialog
+        open={guide !== null}
+        title={guide?.title ?? ""}
+        description={guide?.body ?? ""}
+        confirmLabel="Got it"
+        cancelLabel={null}
+        onConfirm={dismissGuide}
+        onClose={dismissGuide}
+      />
 
       <div className="widget-home">
         <WidgetShell

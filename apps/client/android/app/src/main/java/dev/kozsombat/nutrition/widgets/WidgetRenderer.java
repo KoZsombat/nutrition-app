@@ -4,9 +4,11 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.view.View;
 import android.widget.RemoteViews;
 import dev.kozsombat.nutrition.MainActivity;
 import dev.kozsombat.nutrition.R;
@@ -55,8 +57,22 @@ public final class WidgetRenderer {
         views.setTextColor(R.id.widget_label, s.colorOnCanvasMuted());
         views.setTextColor(R.id.widget_big, s.colorOnCanvas());
         views.setTextColor(R.id.widget_sub, s.colorOnCanvasMuted());
+        int bottomId;
+        if (WidgetCatalog.TYPE_WATER.equals(type)) bottomId = R.id.widget_pips;
+        else if (WidgetCatalog.TYPE_STREAK.equals(type)) bottomId = R.id.widget_pip;
+        else if (WidgetCatalog.TYPE_WEEK.equals(type)) bottomId = R.id.widget_week;
+        else bottomId = R.id.widget_bottom;
+        views.setViewVisibility(bottomId, View.VISIBLE);
 
-        if (WidgetCatalog.TYPE_TODAY.equals(type)) {
+        if (s.isPlaceholder()) {
+            views.setTextViewText(R.id.widget_label, labelFor(type));
+            views.setTextViewText(R.id.widget_big, "—");
+            if (!WidgetCatalog.TYPE_STREAK.equals(type) && !WidgetCatalog.TYPE_WEEK.equals(type)) {
+                views.setTextViewText(R.id.widget_unit, "");
+            }
+            views.setTextViewText(R.id.widget_sub, "Open Nutrition App to sync");
+            views.setViewVisibility(bottomId, View.GONE);
+        } else if (WidgetCatalog.TYPE_TODAY.equals(type)) {
             views.setTextViewText(R.id.widget_label, "Today");
             views.setTextViewText(R.id.widget_big, formatInt(s.kcal));
             views.setTextViewText(R.id.widget_unit, "kcal");
@@ -120,6 +136,13 @@ public final class WidgetRenderer {
         return views;
     }
 
+    private static String labelFor(String type) {
+        if (WidgetCatalog.TYPE_WATER.equals(type)) return "Water";
+        if (WidgetCatalog.TYPE_STREAK.equals(type)) return "Streak";
+        if (WidgetCatalog.TYPE_WEEK.equals(type)) return "This week";
+        return "Today";
+    }
+
     private static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
@@ -142,28 +165,40 @@ public final class WidgetRenderer {
             float scale,
             int fill,
             int vein,
-            int veinAlpha) {
-        c.save();
-        c.translate(tx, ty);
-        c.rotate(rotation);
-        c.scale(scale, scale);
+            int veinAlpha,
+            Matrix sceneMatrix,
+            float sceneScale) {
+        float k = scale * sceneScale;
+        double rad = Math.toRadians(rotation);
+        float cos = (float) Math.cos(rad);
+        float sin = (float) Math.sin(rad);
+        float[] origin = new float[] {tx, ty};
+        sceneMatrix.mapPoints(origin);
+        Matrix leafMatrix = new Matrix();
+        leafMatrix.setValues(
+                new float[] {
+                    k * cos, -k * sin, origin[0],
+                    k * sin, k * cos, origin[1],
+                    0f, 0f, 1f
+                });
         Path leaf = new Path();
         leaf.moveTo(0f, 0f);
         leaf.cubicTo(42f, -55f, 108f, -64f, 158f, -30f);
         leaf.cubicTo(118f, 30f, 58f, 44f, 0f, 0f);
         leaf.close();
+        leaf.transform(leafMatrix);
         p.setStyle(Paint.Style.FILL);
         p.setColor(fill);
         c.drawPath(leaf, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(6f);
+        p.setStrokeWidth(6f * k);
         p.setColor(withAlpha(vein, veinAlpha));
         Path veinPath = new Path();
         veinPath.moveTo(8f, -2f);
         veinPath.cubicTo(50f, -16f, 98f, -25f, 150f, -30f);
+        veinPath.transform(leafMatrix);
         c.drawPath(veinPath, p);
-        c.restore();
     }
 
     /** Same landscape scene as components/widgets/WidgetScene.tsx, per widget crop. */
@@ -186,15 +221,20 @@ public final class WidgetRenderer {
         c.drawRect(0f, 0f, w, h, p);
 
         // CSS: preserveAspectRatio="xMidYMid slice"; small tiles add scale(1.25).
+        // Map viewBox points explicitly (Canvas translate/scale order differs from CSS).
         float scale = Math.max(w / SCENE_W, h / SCENE_H);
         float zoom = wide ? 1f : 1.25f;
-        c.translate(w / 2f, h / 2f);
-        c.scale(scale * zoom, scale * zoom);
-        c.translate(-SCENE_W / 2f, -SCENE_H / 2f);
+        float k = scale * zoom;
+        float ox = w / 2f - k * SCENE_W / 2f;
+        float oy = h / 2f - k * SCENE_H / 2f;
+        Matrix sceneMatrix = new Matrix();
+        sceneMatrix.setValues(new float[] {k, 0f, ox, 0f, k, oy, 0f, 0f, 1f});
 
         // Sun
+        float[] sun = new float[] {88f, 82f};
+        sceneMatrix.mapPoints(sun);
         p.setColor(withAlpha(s.colorSceneSun(), s.isMeadow() ? 0xD1 : 0xFF));
-        c.drawCircle(88f, 82f, 48f, p);
+        c.drawCircle(sun[0], sun[1], 48f * k, p);
 
         // Light leaf (top right)
         drawLeaf(
@@ -206,7 +246,9 @@ public final class WidgetRenderer {
                 0.46f,
                 s.colorLeafLight(),
                 s.colorVein(),
-                s.isMeadow() ? 0x8C : 0xBF);
+                s.isMeadow() ? 0x8C : 0xBF,
+                sceneMatrix,
+                k);
 
         // Hills
         Path hill2 = new Path();
@@ -216,6 +258,7 @@ public final class WidgetRenderer {
         hill2.lineTo(600f, 272f);
         hill2.lineTo(0f, 272f);
         hill2.close();
+        hill2.transform(sceneMatrix);
         p.setStyle(Paint.Style.FILL);
         p.setColor(s.colorHill2());
         c.drawPath(hill2, p);
@@ -227,17 +270,19 @@ public final class WidgetRenderer {
         hill3.lineTo(600f, 272f);
         hill3.lineTo(0f, 272f);
         hill3.close();
+        hill3.transform(sceneMatrix);
         p.setColor(s.colorHill3());
         c.drawPath(hill3, p);
 
         // Accent stroke
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(6f);
+        p.setStrokeWidth(6f * k);
         p.setColor(s.colorSceneStroke());
         Path arc = new Path();
         arc.moveTo(32f, 246f);
         arc.cubicTo(78f, 220f, 124f, 216f, 170f, 230f);
+        arc.transform(sceneMatrix);
         c.drawPath(arc, p);
 
         // Deep leaf (bottom right)
@@ -250,7 +295,9 @@ public final class WidgetRenderer {
                 0.44f,
                 s.colorLeafDeep(),
                 s.colorDeepVein(),
-                s.isMeadow() ? 0xD9 : 0x59);
+                s.isMeadow() ? 0xD9 : 0x59,
+                sceneMatrix,
+                k);
 
         c.restore();
 

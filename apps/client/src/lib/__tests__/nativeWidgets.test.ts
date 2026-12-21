@@ -26,6 +26,23 @@ describe("clearNativeWidgetSnapshot", () => {
     expect(mocks.clearSnapshot).not.toHaveBeenCalled();
   });
 
+  it("never awaits Capacitor's thenable plugin proxy", async () => {
+    vi.resetModules();
+    const thenSpy = vi.fn();
+    mocks.registerPlugin.mockReturnValue({
+      then: thenSpy,
+      setSnapshot: vi.fn().mockResolvedValue(undefined),
+      setTheme: vi.fn().mockResolvedValue(undefined),
+      pinWidget: vi.fn().mockResolvedValue({ supported: true, requested: true }),
+      clearSnapshot: vi.fn().mockResolvedValue(undefined),
+    });
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true } });
+    const fresh = await import("../nativeWidgets");
+    await fresh.pushNativeWidgetSnapshot({} as never);
+    await fresh.clearNativeWidgetSnapshot();
+    expect(thenSpy).not.toHaveBeenCalled();
+  });
+
   it("detects the native shell synchronously", () => {
     vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true } });
     expect(isNativeApp()).toBe(true);

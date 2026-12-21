@@ -1,5 +1,6 @@
 import type * as CapacitorCore from "@capacitor/core";
 import type { WidgetKey } from "./progress";
+import type { Theme } from "./theme";
 import type { WidgetSnapshot } from "./widgetSnapshot";
 
 declare global {
@@ -14,16 +15,23 @@ type PinWidgetResponse = {
   supported?: boolean;
   requested?: boolean;
   alreadyAdded?: boolean;
+  showGuide?: boolean;
   error?: string;
 };
 
 type NativeWidgetsPlugin = {
   setSnapshot(options: { snapshot: string }): Promise<void>;
+  setTheme(options: { theme: Theme }): Promise<void>;
   pinWidget(options: { type: WidgetKey }): Promise<PinWidgetResponse>;
   clearSnapshot(): Promise<void>;
 };
 
-let pluginPromise: Promise<NativeWidgetsPlugin> | null = null;
+type NativeWidgetsHandle = { plugin: NativeWidgetsPlugin };
+
+// Capacitor's plugin proxy is thenable (any property access returns a method
+// wrapper), so it must never be resolved out of a Promise directly: returning
+// or awaiting the bare proxy calls `proxy.then()` and fails natively.
+let pluginPromise: Promise<NativeWidgetsHandle> | null = null;
 let capacitorPromise: Promise<typeof CapacitorCore> | null = null;
 
 // Dynamic import is deliberate: @capacitor/core only exists in the native shell;
@@ -33,11 +41,11 @@ function loadCapacitor() {
   return capacitorPromise;
 }
 
-async function getNativeWidgets(): Promise<NativeWidgetsPlugin> {
+async function getNativeWidgets(): Promise<NativeWidgetsHandle> {
   if (!pluginPromise) {
-    pluginPromise = loadCapacitor().then(({ registerPlugin }) =>
-      registerPlugin<NativeWidgetsPlugin>("NativeWidgets"),
-    );
+    pluginPromise = loadCapacitor().then(({ registerPlugin }) => ({
+      plugin: registerPlugin<NativeWidgetsPlugin>("NativeWidgets"),
+    }));
   }
   return pluginPromise;
 }
@@ -69,12 +77,24 @@ export async function nativeWidgetPlatform(): Promise<NativePlatform> {
   return nativeShellMarker() ?? "web";
 }
 
+// Tells the Android widgets which app theme is active even before any data is
+// synced (logged-out/offline state), so empty tiles match the app.
+export async function setNativeWidgetTheme(theme: Theme): Promise<void> {
+  if (typeof window === "undefined" || !window.Capacitor?.isNativePlatform?.()) return;
+  try {
+    const { plugin } = await getNativeWidgets();
+    await plugin.setTheme({ theme });
+  } catch {
+    // Native bridge unavailable; in-app previews still follow the theme
+  }
+}
+
 // Pushes the current Today snapshot to the native OS widgets (Android
 // AppWidgetProvider / iOS WidgetKit extension). No-op in the browser / PWA.
 export async function pushNativeWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void> {
   if (typeof window === "undefined" || !window.Capacitor?.isNativePlatform?.()) return;
   try {
-    const plugin = await getNativeWidgets();
+    const { plugin } = await getNativeWidgets();
     await plugin.setSnapshot({ snapshot: JSON.stringify(snapshot) });
   } catch {
     // Native bridge unavailable; the in-app Widgets board still works
@@ -86,7 +106,7 @@ export async function pushNativeWidgetSnapshot(snapshot: WidgetSnapshot): Promis
 export async function clearNativeWidgetSnapshot(): Promise<void> {
   if (typeof window === "undefined" || !window.Capacitor?.isNativePlatform?.()) return;
   try {
-    const plugin = await getNativeWidgets();
+    const { plugin } = await getNativeWidgets();
     await plugin.clearSnapshot();
   } catch {
     // Native bridge unavailable; nothing else to clear
@@ -100,22 +120,24 @@ export type PinNativeWidgetResult = {
   supported: boolean;
   requested: boolean;
   alreadyAdded: boolean;
+  showGuide: boolean;
   error?: string;
 };
 
 export async function pinNativeWidget(widget: WidgetKey): Promise<PinNativeWidgetResult> {
   const platform = await nativeWidgetPlatform();
   if (platform !== "android") {
-    return { platform, supported: false, requested: false, alreadyAdded: false };
+    return { platform, supported: false, requested: false, alreadyAdded: false, showGuide: false };
   }
   try {
-    const plugin = await getNativeWidgets();
+    const { plugin } = await getNativeWidgets();
     const result = await plugin.pinWidget({ type: widget });
     return {
       platform,
       supported: Boolean(result?.supported),
       requested: Boolean(result?.requested),
       alreadyAdded: Boolean(result?.alreadyAdded),
+      showGuide: Boolean(result?.showGuide),
     };
   } catch (e) {
     return {
@@ -123,6 +145,7 @@ export async function pinNativeWidget(widget: WidgetKey): Promise<PinNativeWidge
       supported: false,
       requested: false,
       alreadyAdded: false,
+      showGuide: false,
       error: e instanceof Error && e.message ? e.message : "Couldn't open the widget prompt",
     };
   }

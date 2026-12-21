@@ -5,7 +5,7 @@ type ConfirmDialogProps = {
   title: string;
   description: string;
   confirmLabel: string;
-  cancelLabel?: string;
+  cancelLabel?: string | null;
   tone?: "primary" | "danger";
   busy?: boolean;
   onConfirm: () => void;
@@ -68,9 +68,11 @@ export default function ConfirmDialog({
           >
             {busy ? "Working…" : confirmLabel}
           </button>
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
-            {cancelLabel}
-          </button>
+          {cancelLabel !== null && (
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
+              {cancelLabel}
+            </button>
+          )}
         </div>
       </div>
     </dialog>

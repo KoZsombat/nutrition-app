@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 public final class WidgetStore {
     private static final String PREFS = "nutrition_widgets";
     private static final String KEY_SNAPSHOT = "snapshot";
+    private static final String KEY_THEME = "theme";
 
     private WidgetStore() {}
 
@@ -20,18 +21,33 @@ public final class WidgetStore {
         prefs.edit().remove(KEY_SNAPSHOT).apply();
     }
 
+    public static void saveTheme(Context context, String theme) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().putString(KEY_THEME, theme).apply();
+    }
+
     public static WidgetSnapshot read(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String storedTheme = prefs.getString(KEY_THEME, null);
         String raw = prefs.getString(KEY_SNAPSHOT, null);
         if (raw == null) {
-            int nightMode = context.getResources().getConfiguration().uiMode
-                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-            String theme =
-                    nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                            ? WidgetSnapshot.THEME_NIGHT
-                            : WidgetSnapshot.THEME_MEADOW;
+            String theme = storedTheme;
+            if (theme == null) {
+                int nightMode = context.getResources().getConfiguration().uiMode
+                        & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+                theme =
+                        nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                                ? WidgetSnapshot.THEME_NIGHT
+                                : WidgetSnapshot.THEME_MEADOW;
+            }
             return WidgetSnapshot.empty(theme);
         }
-        return WidgetSnapshot.fromJson(raw).forToday();
+        WidgetSnapshot snapshot = WidgetSnapshot.fromJson(raw).forToday();
+        if (storedTheme != null
+                && (WidgetSnapshot.THEME_MEADOW.equals(storedTheme)
+                        || WidgetSnapshot.THEME_NIGHT.equals(storedTheme))) {
+            snapshot.theme = storedTheme;
+        }
+        return snapshot;
     }
 }

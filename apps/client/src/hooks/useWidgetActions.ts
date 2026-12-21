@@ -25,6 +25,7 @@ export function useWidgetActions(userId: string) {
   const [sizes, setSizes] = useState<WidgetSizes>(() => readWidgetSizes(userId));
   const [platform, setPlatform] = useState<NativePlatform | null>(null);
   const [nativeHint, setNativeHint] = useState<string | null>(null);
+  const [guide, setGuide] = useState<{ title: string; body: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -60,31 +61,35 @@ export function useWidgetActions(userId: string) {
       toast.show(hint);
       return;
     }
-    if (result.error) {
-      const hint = `Couldn't open the widget prompt (${result.error}). ${manual}`;
-      setNativeHint(hint);
-      toast.show(hint, { kind: "error" });
-      return;
-    }
-    if (result.requested) {
+    const guideBody = `1. Go to your Home screen and touch and hold an empty spot. 2. Tap Widgets. 3. Find Nutrition App, then drag ${name} onto the Home screen.`;
+    if (result.requested && !result.showGuide && !result.error) {
       setNativeHint(`Confirm the Add widget prompt for ${name}. If no prompt appeared: ${manual}`);
       toast.show(
         `If no Add widget prompt appeared: long-press Home → Widgets → Nutrition App → ${name}.`,
       );
       return;
     }
-    const hint = result.supported
-      ? `Couldn't open the widget prompt. ${manual}`
-      : `This launcher doesn't support one-tap adding. ${manual}`;
+    const hint = result.error
+      ? `Couldn't open the widget prompt (${result.error}). ${manual}`
+      : result.showGuide
+        ? `Samsung One UI Home doesn't show the one-tap prompt. ${manual}`
+        : result.supported
+          ? `Couldn't open the widget prompt. ${manual}`
+          : `This launcher doesn't support one-tap adding. ${manual}`;
     setNativeHint(hint);
-    toast.show(hint, { kind: "error" });
+    setGuide({
+      title: `Add the ${name} widget`,
+      body: guideBody,
+    });
   }
 
   return {
     sizes,
     nativeHint,
+    guide,
     canAdd: platform === "android" || platform === "ios",
     handleSize,
     handleAdd,
+    dismissGuide: () => setGuide(null),
   };
 }

@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.RemoteViews;
@@ -17,6 +19,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import dev.kozsombat.nutrition.widgets.WidgetCatalog;
 import dev.kozsombat.nutrition.widgets.WidgetPinReceiver;
 import dev.kozsombat.nutrition.widgets.WidgetRenderer;
+import dev.kozsombat.nutrition.widgets.WidgetSnapshot;
 import dev.kozsombat.nutrition.widgets.WidgetStore;
 import dev.kozsombat.nutrition.widgets.WidgetUpdater;
 
@@ -31,6 +34,18 @@ public class NativeWidgetsPlugin extends Plugin {
             return;
         }
         WidgetStore.save(getContext(), snapshot);
+        WidgetUpdater.updateAll(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setTheme(PluginCall call) {
+        String theme = call.getString("theme", WidgetSnapshot.THEME_NIGHT);
+        theme =
+                WidgetSnapshot.THEME_MEADOW.equals(theme)
+                        ? WidgetSnapshot.THEME_MEADOW
+                        : WidgetSnapshot.THEME_NIGHT;
+        WidgetStore.saveTheme(getContext(), theme);
         WidgetUpdater.updateAll(getContext());
         call.resolve();
     }
@@ -66,6 +81,7 @@ public class NativeWidgetsPlugin extends Plugin {
                     ComponentName provider = new ComponentName(context, providerClass);
                     int[] existing = manager.getAppWidgetIds(provider);
                     boolean alreadyAdded = existing != null && existing.length > 0;
+                    boolean oneUiLauncher = isOneUiLauncher(context);
                     boolean supported =
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                                     && manager.isRequestPinAppWidgetSupported();
@@ -108,7 +124,17 @@ public class NativeWidgetsPlugin extends Plugin {
                     result.put("supported", supported);
                     result.put("requested", requested);
                     result.put("alreadyAdded", alreadyAdded);
+                    result.put("showGuide", oneUiLauncher);
                     call.resolve(result);
                 });
+    }
+
+    private static boolean isOneUiLauncher(Context context) {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo info =
+                context.getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        String pkg =
+                info != null && info.activityInfo != null ? info.activityInfo.packageName : "";
+        return pkg.startsWith("com.sec.android.app.launcher");
     }
 }

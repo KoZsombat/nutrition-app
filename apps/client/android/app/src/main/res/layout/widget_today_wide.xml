@@ -40,9 +40,8 @@
 
                 <TextView
                     android:id="@+id/widget_big"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:autoSizeMaxTextSize="28sp"
                     android:autoSizeMinTextSize="16sp"
                     android:autoSizeTextType="uniform"
@@ -74,6 +73,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/widget_bottom"
             android:layout_width="110dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"

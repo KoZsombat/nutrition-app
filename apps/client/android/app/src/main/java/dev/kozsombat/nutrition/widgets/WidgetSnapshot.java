@@ -27,7 +27,8 @@ public final class WidgetSnapshot {
     private static final float DEFAULT_WATER_GOAL = 2f;
     private static final int DEFAULT_WEEK_GOAL = 6;
 
-    public final String theme;
+    public String theme;
+    public final boolean placeholder;
     public final int kcal;
     public final int kcalGoal;
     public final float protein;
@@ -71,7 +72,36 @@ public final class WidgetSnapshot {
             String[] restDays,
             String[] savedDays,
             String[] weekKeys) {
+        this(theme, false, kcal, kcalGoal, protein, proteinGoal, carbs, carbsGoal, fat, fatGoal,
+                water, waterGoal, streak, resting, weekLogged, weekGoal, weekLetters, weekStatus,
+                dayKey, restDays, savedDays, weekKeys);
+    }
+
+    private WidgetSnapshot(
+            String theme,
+            boolean placeholder,
+            int kcal,
+            int kcalGoal,
+            float protein,
+            float proteinGoal,
+            float carbs,
+            float carbsGoal,
+            float fat,
+            float fatGoal,
+            float water,
+            float waterGoal,
+            int streak,
+            boolean resting,
+            int weekLogged,
+            int weekGoal,
+            String[] weekLetters,
+            String[] weekStatus,
+            String dayKey,
+            String[] restDays,
+            String[] savedDays,
+            String[] weekKeys) {
         this.theme = theme;
+        this.placeholder = placeholder;
         this.kcal = kcal;
         this.kcalGoal = kcalGoal;
         this.protein = protein;
@@ -97,6 +127,7 @@ public final class WidgetSnapshot {
     public static WidgetSnapshot empty(String theme) {
         return new WidgetSnapshot(
                 theme,
+                true,
                 0,
                 DEFAULT_KCAL_GOAL,
                 0,
@@ -119,6 +150,10 @@ public final class WidgetSnapshot {
                 new String[] {"", "", "", "", "", "", ""});
     }
 
+    public boolean isPlaceholder() {
+        return placeholder;
+    }
+
     public static WidgetSnapshot fromJson(String raw) {
         try {
             JSONObject json = new JSONObject(raw);
@@ -138,6 +173,7 @@ public final class WidgetSnapshot {
             }
             return new WidgetSnapshot(
                     theme,
+                    false,
                     json.optInt("kcal", 0),
                     json.optInt("kcalGoal", DEFAULT_KCAL_GOAL),
                     (float) json.optDouble("protein", 0),
