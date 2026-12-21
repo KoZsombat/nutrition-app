@@ -70,13 +70,13 @@ Client checks: `cd apps/client && npm run lint && npm test && npm run build` (Vi
 
 ## Android app and native widgets
 
-The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app.
+The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. Each widget is drawn as one full-bleed bitmap in `WidgetRenderer` with the bundled Inter and JetBrains Mono fonts, so launcher typography and spacing match the in-app previews instead of falling back to system fonts. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app.
 
 ### Installing on Android
 
 On Android, the in-app **Add to Home Screen** button asks the launcher to pin a widget. Some launchers (notably Samsung One UI) ignore that request without showing a prompt; when that happens, the app shows the manual path: long-press the Home Screen → Widgets → Nutrition App. The same four widgets also appear in the system widget picker with previews matching the in-app tiles.
 
-Download the debug APK from the [Android release](https://github.com/KoZsombat/nutrition-app/releases/tag/android-v1), or build it yourself:
+Download the debug APK from the [v1 Android release](https://github.com/KoZsombat/nutrition-app/releases/tag/v1), or build it yourself:
 
 ```sh
 cd apps/client
