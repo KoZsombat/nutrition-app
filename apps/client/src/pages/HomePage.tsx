@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   LuCheck,
@@ -18,6 +18,7 @@ import { StreakBand } from "../components/StreakBand";
 import { useToast } from "../lib/toast";
 import { useCachedQuery } from "../hooks/useCachedQuery";
 import { useOnline } from "../hooks/useOnline";
+import { useTheme } from "../hooks/useTheme";
 import { errorText } from "../hooks/useAsync";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
@@ -30,6 +31,8 @@ import {
   setWaterLocal,
   unlogConsumed,
 } from "../lib/offline";
+import { pushNativeWidgetSnapshot } from "../lib/nativeWidgets";
+import { buildWidgetSnapshot } from "../lib/widgetSnapshot";
 import {
   dayKey,
   formatLongDate,
@@ -86,6 +89,21 @@ export default function HomePage() {
   const profile = profileQuery.data;
   const intake = intakeQuery.data;
   const history = historyQuery.data ?? [];
+  const theme = useTheme();
+
+  useEffect(() => {
+    if (!loadData || !profile || !intake) return;
+    void pushNativeWidgetSnapshot(
+      buildWidgetSnapshot({
+        loadData,
+        profile,
+        intake,
+        history: historyQuery.data ?? [],
+        restDays,
+        theme,
+      }),
+    );
+  }, [loadData, profile, intake, historyQuery.data, restDays, theme]);
 
   const mealsById = useMemo(() => byId(loadData?.meals ?? []), [loadData?.meals]);
   const foodsById = useMemo(() => byId(loadData?.foods ?? []), [loadData?.foods]);

@@ -1,12 +1,15 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import InlineError from "../components/InlineError";
 import ScreenSkeleton from "../components/ScreenSkeleton";
 import Pip from "../components/StreakBand";
 import { useCachedQuery } from "../hooks/useCachedQuery";
+import { useTheme } from "../hooks/useTheme";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
+import { pushNativeWidgetSnapshot } from "../lib/nativeWidgets";
 import { CACHE_KEYS } from "../lib/offline";
+import { buildWidgetSnapshot } from "../lib/widgetSnapshot";
 import {
   dayKey,
   readRestDays,
@@ -150,6 +153,21 @@ export default function WidgetsPage() {
   const profile = profileQuery.data;
   const intake = intakeQuery.data;
   const history = historyQuery.data ?? [];
+  const theme = useTheme();
+
+  useEffect(() => {
+    if (!loadData || !profile || !intake) return;
+    void pushNativeWidgetSnapshot(
+      buildWidgetSnapshot({
+        loadData,
+        profile,
+        intake,
+        history: historyQuery.data ?? [],
+        restDays,
+        theme,
+      }),
+    );
+  }, [loadData, profile, intake, historyQuery.data, restDays, theme]);
 
   if (!loadData || !profile || !intake) {
     const loadError = loadQuery.error ?? profileQuery.error ?? intakeQuery.error;

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nutrition App</string>
+    <string name="title_activity_main">Nutrition App</string>
+    <string name="package_name">dev.kozsombat.nutrition</string>
+    <string name="custom_url_scheme">dev.kozsombat.nutrition</string>
+    <string name="widget_today_label">Today</string>
+    <string name="widget_today_description">Today\'s calories and macros</string>
+    <string name="widget_water_label">Water</string>
+    <string name="widget_water_description">Today\'s water intake and goal</string>
+    <string name="widget_streak_label">Streak</string>
+    <string name="widget_streak_description">Your Pip streak and weekly goal</string>
+    <string name="widget_week_label">This week</string>
+    <string name="widget_week_description">Days logged this week</string>
+</resources>
