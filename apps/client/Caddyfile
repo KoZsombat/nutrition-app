@@ -11,6 +11,12 @@
 {$SITE_ADDRESS:localhost} {
 	encode zstd gzip
 
+	# Cloudflare terminates TLS and sets X-Forwarded-Proto. Send plain-HTTP
+	# visitors to HTTPS first: the API rejects the http:// Origin and browsers
+	# drop the Secure auth cookies, so login would fail silently over HTTP.
+	@plainHttp header X-Forwarded-Proto http
+	redir @plainHttp https://{host}{uri} permanent
+
 	# Native shell entry: served fresh instead of by the PWA service worker
 	# (which ignores /api/* navigations), so app updates are never stale.
 	handle /api/native-app {
