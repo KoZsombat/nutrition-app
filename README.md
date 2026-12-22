@@ -14,7 +14,7 @@ A full-stack nutrition tracker for logging meals, hitting your macro and water g
 - Keeps a recipe book with photos, ingredients and steps, and imports recipes from a web page or cooking video into the same editable form
 - Signs you in with email and password (with email verification) or Google
 - Runs as an installable PWA with Night (dark) and Meadow (light) themes and home-screen shortcuts to Add meal and History (the PWA install gives the app logo as its icon; the Widgets tab and home-screen widgets require the Android or iOS app below)
-- Packages as a Capacitor Android app with real home-screen widgets (Today, Water, Streak, This week): resizable 2×2 / 4×2 tiles in Night or Meadow that update from the app, re-render from the saved snapshot every 30 minutes, reset Today and water on a new day, and open the app when tapped; the app icon and splash use the Nutrition leaf logo
+- Packages as a Capacitor Android app with real home-screen widgets (Today, Water, Streak, This week): resizable 2×2 / 4×2 tiles in Night or Meadow that update from the app, re-render from the saved snapshot every 30 minutes, reset Today and water on a new day, and open the app when tapped; the app icon and splash use the Nutrition leaf logo; the session cookie is flushed to disk on backgrounding so you stay signed in across app launches
 - Keeps a local copy in IndexedDB (Dexie): reads render offline, and logging or removing meals, water and creatine queues and syncs when you're back online
 
 When you save a day to history, today's meals, water and creatine reset for the next one.
@@ -66,7 +66,7 @@ Client checks: `cd apps/client && npm run lint && npm test && npm run build` (Vi
 
 ## Deploying
 
-`compose.prod.yaml` runs the whole stack behind Caddy, which handles HTTPS and serves the app and the API from a single domain. [deploy.md](deploy.md) walks through it step by step, from an empty Proxmox host to the live site.
+`compose.prod.yaml` runs the whole stack behind Caddy, which serves the app and the API from a single domain and redirects plain-HTTP requests to HTTPS (required for the API origin check and Secure auth cookies). [deploy.md](deploy.md) walks through it step by step, from an empty Proxmox host to the live site.
 
 ## Android app and native widgets
 
@@ -86,7 +86,7 @@ VITE_API_URL=https://nutrition.zsombor.dev npm run android:apk
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK is a debug-signed sideload build, not a Play Store release. On the phone, open the downloaded APK and allow installation from that source. The Capacitor shell bundles the built web app locally so native plugins and the bridge script are always injected; `VITE_API_URL` points API calls at the deployed backend, whose CORS/auth config allows the Capacitor `https://localhost` origin with cross-site session cookies (third-party cookies are enabled in the WebView). On Android, Google sign-in opens in the system browser, the app polls a one-time request id, and receives its session cookie into the WebView. Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
+The APK is a debug-signed sideload build, not a Play Store release. On the phone, open the downloaded APK and allow installation from that source. The Capacitor shell bundles the built web app locally so native plugins and the bridge script are always injected; `VITE_API_URL` points API calls at the deployed backend, whose CORS/auth config allows the Capacitor `https://localhost` origin with cross-site session cookies (third-party cookies are enabled in the WebView). On Android, Google sign-in opens in the system browser, the app polls a one-time request id, and receives its session cookie into the WebView. The WebView cookie store is flushed on pause, stop and destroy, so the session survives closing and reopening the app. Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
 
 ### iOS status
 
