@@ -95,7 +95,16 @@ export default function RecipeViewPage() {
   const { data, error, loading, reload } = useCachedQuery(
     userId,
     recipeId ? CACHE_KEYS.recipeView(userId, recipeId) : null,
-    () => api.getRecipeView(recipeId!),
+    async () => {
+      try {
+        return await api.getRecipeView(recipeId!);
+      } catch (error) {
+        // A recipe that was public can become private or be deleted; a 404
+        // must replace any cached copy instead of showing stale content.
+        if (error instanceof api.ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
   );
 
   if (recipeId === null) {
@@ -131,6 +140,20 @@ export default function RecipeViewPage() {
           <button type="button" className="btn btn-primary" onClick={() => void reload()}>
             Retry
           </button>
+        </div>
+      </ModalPage>
+    );
+  }
+
+  if (data === null) {
+    return (
+      <ModalPage title="Recipe" closeTo="/recipes" width="lg">
+        <div className="state-error-card" role="alert">
+          <span className="state-error-icon" aria-hidden="true">
+            <LuTriangleAlert size={24} />
+          </span>
+          <h2>Recipe not found</h2>
+          <p>This recipe isn't available or you don't have access to it.</p>
         </div>
       </ModalPage>
     );
