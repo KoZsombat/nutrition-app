@@ -67,6 +67,7 @@ export type RecipeForm = {
   steps: string[];
   sourceUrl: string | null;
   sourceType: RecipeSourceType;
+  isPublic: boolean;
 };
 
 export const emptyRecipeForm: RecipeForm = {
@@ -78,6 +79,7 @@ export const emptyRecipeForm: RecipeForm = {
   steps: [""],
   sourceUrl: null,
   sourceType: "manual",
+  isPublic: false,
 };
 
 export function parseRecipeForm(form: RecipeForm): RecipeInput | string {
@@ -107,5 +109,6 @@ export function parseRecipeForm(form: RecipeForm): RecipeInput | string {
     steps,
     sourceUrl: form.sourceUrl,
     sourceType: form.sourceType,
+    isPublic: form.isPublic,
   };
 }

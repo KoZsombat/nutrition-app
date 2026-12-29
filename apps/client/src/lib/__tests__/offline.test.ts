@@ -127,6 +127,7 @@ vi.mock("../db", () => ({ db: fakeDb }));
 import { db } from "../db";
 import {
   CACHE_KEYS,
+  clearRecipeCaches,
   OFFLINE_STORAGE_ERROR,
   QUEUE_TIMEOUT_MS,
   cacheGet,
@@ -348,5 +349,68 @@ describe("recipe visibility cache keys", () => {
     expect(CACHE_KEYS.recipeView("u1", 5)).not.toBe(CACHE_KEYS.recipeView("u1", 6));
     expect(CACHE_KEYS.recipeView("u1", 5)).not.toBe(CACHE_KEYS.recipeView("u2", 5));
     expect(CACHE_KEYS.recipeView("u1", 5)).not.toBe(CACHE_KEYS.recipe("u1", 5));
+  });
+});
+
+describe("clearRecipeCaches", () => {
+  async function seed(keys: string[]) {
+    for (const key of keys) {
+      await db.cache.put({ key, userId: "u1", data: key, updatedAt: 1 });
+    }
+  }
+
+  async function present(keys: string[]) {
+    const found: string[] = [];
+    for (const key of keys) {
+      if (await db.cache.get(key)) found.push(key);
+    }
+    return found;
+  }
+
+  beforeEach(() => {
+    fakeDb.reset();
+  });
+
+  it("drops the owner's list and public list caches without a recipe id", async () => {
+    const keys = [CACHE_KEYS.recipes("u1"), CACHE_KEYS.publicRecipes("u1")];
+    await seed([...keys, CACHE_KEYS.recipe("u1", 5), CACHE_KEYS.recipeView("u1", 5)]);
+
+    await clearRecipeCaches("u1");
+
+    expect(await present(keys)).toEqual([]);
+    expect(await present([CACHE_KEYS.recipe("u1", 5), CACHE_KEYS.recipeView("u1", 5)])).toEqual([
+      CACHE_KEYS.recipe("u1", 5),
+      CACHE_KEYS.recipeView("u1", 5),
+    ]);
+  });
+
+  it("also drops the edited recipe's detail and view caches when a recipe id is given", async () => {
+    const recipeKeys = [CACHE_KEYS.recipe("u1", 5), CACHE_KEYS.recipeView("u1", 5)];
+    await seed([CACHE_KEYS.recipes("u1"), CACHE_KEYS.publicRecipes("u1"), ...recipeKeys]);
+
+    await clearRecipeCaches("u1", 5);
+
+    expect(
+      await present([
+        CACHE_KEYS.recipes("u1"),
+        CACHE_KEYS.publicRecipes("u1"),
+        ...recipeKeys,
+      ]),
+    ).toEqual([]);
+  });
+
+  it("leaves other recipes' caches and other users' caches untouched", async () => {
+    const other = [
+      CACHE_KEYS.recipe("u1", 6),
+      CACHE_KEYS.recipeView("u1", 6),
+      CACHE_KEYS.recipes("u2"),
+      CACHE_KEYS.publicRecipes("u2"),
+      CACHE_KEYS.recipeView("u2", 5),
+    ];
+    await seed([CACHE_KEYS.recipes("u1"), CACHE_KEYS.recipeView("u1", 5), ...other]);
+
+    await clearRecipeCaches("u1", 5);
+
+    expect(await present(other)).toEqual(other);
   });
 });
