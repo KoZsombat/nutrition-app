@@ -2,13 +2,13 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile as fsReadFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AudioInput } from "./recipe-ai.js";
+import { MAX_AUDIO_BYTES, type AudioInput } from "./recipe-ai.js";
 
 // Media extraction for recipe import: yt-dlp metadata/subtitles and audio.
 // Only known video hosts are passed to yt-dlp; commands are spawned without a shell.
 
+export { MAX_AUDIO_BYTES };
 export const MAX_AUDIO_SECONDS = 600;
-export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 
@@ -48,13 +48,22 @@ export type MediaDeps = {
   removeDir?: (path: string) => Promise<void>;
 };
 
+export type RecipeMediaErrorCode =
+  | "platform"
+  | "specific"
+  | "missing-tools"
+  | "too-long"
+  | "too-large";
+
 export class RecipeMediaError extends Error {
   status: number;
+  code: RecipeMediaErrorCode;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: RecipeMediaErrorCode) {
     super(message);
     this.name = "RecipeMediaError";
     this.status = status;
+    this.code = code ?? (message === PLATFORM_ERROR_MESSAGE ? "platform" : "specific");
   }
 }
 
@@ -96,7 +105,15 @@ function defaultRun(
   child.on("close", (code, signal) => {
     finish(() => {
       if (code === 0) resolve({ stdout, stderr });
-      else reject(Object.assign(new Error(`${command} exited with ${code ?? signal}`), { code }));
+      else {
+        reject(
+          Object.assign(new Error(`${command} exited with ${code ?? signal}`), {
+            code,
+            stderr,
+            stdout,
+          }),
+        );
+      }
     });
   });
   return promise;
@@ -114,6 +131,17 @@ function isEnoent(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
+function errorText(error: unknown): string {
+  if (typeof error !== "object" || error === null) return String(error ?? "");
+  const message = "message" in error && typeof error.message === "string" ? error.message : "";
+  const stderr = "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
+  const stdout = "stdout" in error && typeof error.stdout === "string" ? error.stdout : "";
+  return [message, stderr, stdout].filter((part) => part.length > 0).join("\n");
+}
+
+const MAX_FILESIZE_ERROR = /max-filesize/i;
+const MISSING_FFMPEG_ERROR = /\b(?:ffmpeg|ffprobe)\b[^\n]*(?:not found|not installed|isn't installed)/i;
+
 function ensureKnownHost(start: URL): void {
   if (!isKnownVideoHost(start.hostname)) {
     throw new RecipeMediaError("That link is not a supported video site", 400);
@@ -129,8 +157,15 @@ async function runMedia(
   try {
     return await run(command, args, { timeoutMs });
   } catch (error) {
-    if (isEnoent(error)) throw new RecipeMediaError(MISSING_TOOLS_MESSAGE, 503);
-    throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422);
+    if (isEnoent(error)) throw new RecipeMediaError(MISSING_TOOLS_MESSAGE, 503, "missing-tools");
+    const text = errorText(error);
+    if (MAX_FILESIZE_ERROR.test(text)) {
+      throw new RecipeMediaError(TOO_LARGE_MESSAGE, 422, "too-large");
+    }
+    if (MISSING_FFMPEG_ERROR.test(text)) {
+      throw new RecipeMediaError(MISSING_TOOLS_MESSAGE, 503, "missing-tools");
+    }
+    throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422, "platform");
   }
 }
 
@@ -153,15 +188,15 @@ type RawMetadata = Record<string, unknown>;
 
 function parseMetadataJson(stdout: string): RawMetadata {
   const trimmed = stdout.trim();
-  if (!trimmed) throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422);
+  if (!trimmed) throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422, "platform");
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422);
+    throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422, "platform");
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422);
+    throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422, "platform");
   }
   return parsed as RawMetadata;
 }
@@ -367,7 +402,7 @@ export async function downloadAudio(
   const metadata = await readMetadata(start, options, run);
   const advertisedDuration = parseDuration(metadata.duration);
   if (advertisedDuration !== null && advertisedDuration > MAX_AUDIO_SECONDS) {
-    throw new RecipeMediaError(TOO_LONG_MESSAGE, 422);
+    throw new RecipeMediaError(TOO_LONG_MESSAGE, 422, "too-long");
   }
 
   const dir = await createTempDir();
@@ -400,7 +435,7 @@ export async function downloadAudio(
     try {
       bytes = await readFile(audioPath);
     } catch {
-      throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422);
+      throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422, "platform");
     }
 
     const probe = await runMedia(
@@ -419,13 +454,13 @@ export async function downloadAudio(
     );
     const duration = Number(probe.stdout.trim());
     if (!Number.isFinite(duration)) {
-      throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422);
+      throw new RecipeMediaError(PLATFORM_ERROR_MESSAGE, 422, "platform");
     }
     if (duration > MAX_AUDIO_SECONDS) {
-      throw new RecipeMediaError(TOO_LONG_MESSAGE, 422);
+      throw new RecipeMediaError(TOO_LONG_MESSAGE, 422, "too-long");
     }
     if (bytes.byteLength > MAX_AUDIO_BYTES) {
-      throw new RecipeMediaError(TOO_LARGE_MESSAGE, 422);
+      throw new RecipeMediaError(TOO_LARGE_MESSAGE, 422, "too-large");
     }
 
     return { bytes, filename: "audio.mp3", mimeType: "audio/mpeg" };

@@ -453,6 +453,30 @@ test("downloadAudio maps a failed audio download to 422 and removes the temp dir
   assert.deepEqual(media.removed, [firstDir(media.created)]);
 });
 
+test("downloadAudio maps a yt-dlp max-filesize rejection to 422 with the too-large message", async () => {
+  const media = fakeMedia({
+    metadata: METADATA,
+    audioError: Object.assign(new Error("yt-dlp failed"), {
+      code: 1,
+      stderr: "ERROR: File is larger than max-filesize (25.00MiB)",
+    }),
+  });
+  await assertMediaError(downloadAudio(VIDEO, {}, media.deps), 422, TOO_LARGE);
+  assert.deepEqual(media.removed, [firstDir(media.created)]);
+});
+
+test("downloadAudio maps a missing ffmpeg rejection to 503 and removes the temp dir", async () => {
+  const media = fakeMedia({
+    metadata: METADATA,
+    audioError: Object.assign(new Error("yt-dlp failed"), {
+      code: 1,
+      stderr: "ERROR: ffmpeg not found. Please install or provide the path using --ffmpeg-location",
+    }),
+  });
+  await assertMediaError(downloadAudio(VIDEO, {}, media.deps), 503, NO_TOOLS);
+  assert.deepEqual(media.removed, [firstDir(media.created)]);
+});
+
 test("downloadAudio maps a missing yt-dlp binary to 503", async () => {
   const media = fakeMedia({ metadata: METADATA, audioError: enoent("yt-dlp") });
   await assertMediaError(downloadAudio(VIDEO, {}, media.deps), 503, NO_TOOLS);

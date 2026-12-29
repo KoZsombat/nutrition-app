@@ -752,7 +752,6 @@ const NOT_CONFIGURED = " Automatic recipe extraction is not configured on this s
 const GENERIC_CAUSE = " Automatic extraction couldn't read that link.";
 const VIDEO_CAUSE =
   " Automatic video extraction couldn't read that post; it may be private or need cookies.";
-const PLATFORM_ERROR_MESSAGE = "Couldn't read that video. It may be private or need cookies.";
 
 export type RecipeImportDeps = {
   lookup?: PublicLookup;
@@ -911,7 +910,7 @@ export async function importRecipeFromUrl(
   if (downloadFailed) {
     if (
       downloadError instanceof RecipeMediaError &&
-      downloadError.message !== PLATFORM_ERROR_MESSAGE
+      downloadError.code !== "platform"
     ) {
       warning += ` ${downloadError.message}`;
     } else {
