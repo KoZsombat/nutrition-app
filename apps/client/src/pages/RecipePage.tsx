@@ -22,7 +22,7 @@ import * as api from "../lib/api";
 import { emptyRecipeForm, parseRecipeForm, type RecipeForm } from "../lib/forms";
 import { fileToImageDataUrl } from "../lib/image";
 import { CACHE_KEYS, clearRecipeCaches, isOnline } from "../lib/offline";
-import { recipeViewPath } from "../lib/recipeRoutes";
+import { parseRecipeId, recipeViewPath } from "../lib/recipeRoutes";
 import type { Recipe } from "../lib/types";
 
 const toForm = (recipe: Recipe): RecipeForm => ({
@@ -44,8 +44,7 @@ export default function RecipePage() {
   const userId = useUserId();
   const { id } = useParams();
   const isNew = id === undefined;
-  const parsedId = isNew ? null : Number(id);
-  const recipeId = parsedId !== null && Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+  const recipeId = parseRecipeId(id);
   const title = isNew ? "New recipe" : "Edit recipe";
   const [deniedId, setDeniedId] = useState<number | null>(null);
 

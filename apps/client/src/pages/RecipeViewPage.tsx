@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { LuPencil, LuTriangleAlert } from "react-icons/lu";
 import InlineError from "../components/InlineError";
@@ -7,9 +7,9 @@ import ScreenSkeleton from "../components/ScreenSkeleton";
 import { useCachedQuery } from "../hooks/useCachedQuery";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
-import { CACHE_KEYS } from "../lib/offline";
-import { recipeEditPath } from "../lib/recipeRoutes";
-import type { RecipeView } from "../lib/types";
+import { CACHE_KEYS, cacheGet } from "../lib/offline";
+import { parseRecipeId, recipeEditPath } from "../lib/recipeRoutes";
+import type { Recipe, RecipeView } from "../lib/types";
 
 function RecipeImage({ src, alt }: { src: string; alt: string }) {
   const [broken, setBroken] = useState(false);
@@ -86,11 +86,40 @@ function RecipeDetails({ recipe }: { recipe: RecipeView }) {
   );
 }
 
+const toLegacyView = (recipe: Recipe): RecipeView => {
+  const { userId, ...rest } = recipe;
+  return { ...rest, isOwner: Boolean(userId) };
+};
+
+function RecipeNotFound({
+  message = "This recipe isn't available or you don't have access to it.",
+  onRetry,
+}: {
+  message?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <ModalPage title="Recipe" closeTo="/recipes" width="lg">
+      <div className="state-error-card" role="alert">
+        <span className="state-error-icon" aria-hidden="true">
+          <LuTriangleAlert size={24} />
+        </span>
+        <h2>Recipe not found</h2>
+        <p>{message}</p>
+        {onRetry && (
+          <button type="button" className="btn btn-primary" onClick={onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
+    </ModalPage>
+  );
+}
+
 export default function RecipeViewPage() {
   const userId = useUserId();
   const { id } = useParams();
-  const parsedId = id === undefined ? null : Number(id);
-  const recipeId = parsedId !== null && Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+  const recipeId = parseRecipeId(id);
 
   const { data, error, loading, reload } = useCachedQuery(
     userId,
@@ -107,22 +136,41 @@ export default function RecipeViewPage() {
     },
   );
 
+  // Pre-upgrade own-recipe caches live under the editor key. Keep them usable
+  // offline at the view route without mixing live view data into that key.
+  const [legacyCache, setLegacyCache] = useState<{
+    id: number;
+    view: RecipeView | null;
+  } | null>(null);
+  const legacyView = legacyCache?.id === recipeId ? legacyCache.view : undefined;
+
+  useEffect(() => {
+    if (data !== undefined || !error || !userId || recipeId === null) return;
+    let cancelled = false;
+    void cacheGet<Recipe>(CACHE_KEYS.recipe(userId, recipeId)).then((cached) => {
+      if (!cancelled) {
+        setLegacyCache({ id: recipeId, view: cached ? toLegacyView(cached) : null });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data, error, userId, recipeId]);
+
   if (recipeId === null) {
-    return (
-      <ModalPage title="Recipe" closeTo="/recipes" width="lg">
-        <div className="state-error-card" role="alert">
-          <span className="state-error-icon" aria-hidden="true">
-            <LuTriangleAlert size={24} />
-          </span>
-          <h2>Recipe not found</h2>
-          <p>This recipe link isn't valid.</p>
-        </div>
-      </ModalPage>
-    );
+    return <RecipeNotFound message="This recipe link isn't valid." />;
   }
 
-  if (data === undefined) {
-    if (loading && !error) {
+  if (data === null) {
+    return <RecipeNotFound />;
+  }
+
+  const recipe = data ?? (data === undefined ? legacyView ?? undefined : undefined);
+
+  if (recipe === undefined) {
+    const checkingLegacy =
+      data === undefined && Boolean(error) && legacyView === undefined && legacyCache?.id !== recipeId;
+    if (checkingLegacy || (loading && !error)) {
       return (
         <ModalPage title="Recipe" closeTo="/recipes" width="lg" loading>
           <ScreenSkeleton />
@@ -130,36 +178,12 @@ export default function RecipeViewPage() {
       );
     }
     return (
-      <ModalPage title="Recipe" closeTo="/recipes" width="lg">
-        <div className="state-error-card" role="alert">
-          <span className="state-error-icon" aria-hidden="true">
-            <LuTriangleAlert size={24} />
-          </span>
-          <h2>Recipe not found</h2>
-          <p>{error ?? "This recipe isn't available or you don't have access to it."}</p>
-          <button type="button" className="btn btn-primary" onClick={() => void reload()}>
-            Retry
-          </button>
-        </div>
-      </ModalPage>
+      <RecipeNotFound
+        message={error ?? "This recipe isn't available or you don't have access to it."}
+        onRetry={() => void reload()}
+      />
     );
   }
-
-  if (data === null) {
-    return (
-      <ModalPage title="Recipe" closeTo="/recipes" width="lg">
-        <div className="state-error-card" role="alert">
-          <span className="state-error-icon" aria-hidden="true">
-            <LuTriangleAlert size={24} />
-          </span>
-          <h2>Recipe not found</h2>
-          <p>This recipe isn't available or you don't have access to it.</p>
-        </div>
-      </ModalPage>
-    );
-  }
-
-  const recipe = data;
 
   return (
     <ModalPage
