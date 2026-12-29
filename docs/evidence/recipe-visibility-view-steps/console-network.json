@@ -1,0 +1,649 @@
+{
+  "console": {
+    "entries": [
+      {
+        "seq": 70,
+        "ts": 1798574547056.108,
+        "type": "console",
+        "level": "debug",
+        "text": "[vite] connecting...",
+        "location": "http://localhost:5173/@vite/client:882:8",
+        "args": [
+          "[vite] connecting..."
+        ]
+      },
+      {
+        "seq": 71,
+        "ts": 1798574547058.898,
+        "type": "console",
+        "level": "debug",
+        "text": "[vite] connected.",
+        "location": "http://localhost:5173/@vite/client:995:11",
+        "args": [
+          "[vite] connected."
+        ]
+      },
+      {
+        "seq": 72,
+        "ts": 1798574547085.785,
+        "type": "console",
+        "level": "info",
+        "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold",
+        "location": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=c71ca937:15804:48",
+        "args": [
+          "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools",
+          "font-weight:bold"
+        ]
+      }
+    ],
+    "nextSeq": 72,
+    "dropped": 0
+  },
+  "errors": {
+    "entries": [],
+    "nextSeq": 72,
+    "dropped": 0
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/recipes",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/@vite/client",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/main.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/bricolagegrotesque/v10/3y9H6as8bTXq_nANBjzKo3IeZx8z6up5BeSl9D4dj_x9PpZBMnuECoAsyJBOm_OJhCCwA1XphjhQYg.woff2",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7W0Q5nw.woff2",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/@react-refresh",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/vite/dist/client/env.mjs",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react.js?v=07c3d314",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=c71ca937",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/@vite-plugin-pwa/virtual:pwa-register",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/App.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/ErrorBoundary.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/nativeAuth.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/nativeWidgets.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/theme.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/index.css",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=07c3d314",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/rolldown-runtime-BPOCksWG.js?v=7fc99177",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-dom.js?v=07c3d314",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react_compiler-runtime.js?v=07c3d314",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=bd9df891",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/GuestOnly.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/Layout.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/RequireAuth.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/Toast.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/AppendPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/ForgotPasswordPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/HistoryPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/HomePage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/IngredientPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/ManagePage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/MealPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/OneTimeMealPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/RecipePage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/RecipesPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/RecipeViewPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/ResetPasswordPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/SettingsPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/SignInPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/SignUpPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/VerifyEmailPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/pages/WidgetsPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/api.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/auth.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/session.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/Spinner.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-icons_lu.js?v=416f1bca",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/ConfirmDialog.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/Header.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/Navbar.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/OfflineBanner.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/ThemeToggle.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useOnline.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useUserId.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/offline.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/logout.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/toast.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/nav.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/InlineError.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/ScreenSkeleton.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/StreakBand.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useCachedQuery.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useAsync.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/progress.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/utils.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/ProgressRing.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useTodayData.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/FoodFields.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/FormActions.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/ModalPage.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/OffProductSearch.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/forms.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/FormField.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/IngredientPicker.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/AuthLayout.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/FormAlert.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/SubmitButton.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/image.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/recipeRoutes.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/device-cleanup.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/GoogleButton.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/session-cache.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/better-auth_react.js?v=56863ce5",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/better-auth_client_plugins.js?v=0b119dc6",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/query-atom-CezfpR2c.js?v=7fc99177",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/widgets/WidgetShell.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/widgets/WidgetScene.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useWidgetActions.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/hooks/useTheme.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/app-events.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/db.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/lib/widgetSnapshot.ts",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/src/components/BarcodeScanner.tsx",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5173/node_modules/.vite/deps/dexie.js?v=8dd25c50",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:3000/api/auth/get-session",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:3000/api/recipe/xZ8EbbzP0CURoEsrJCK0NCPoIKaOGUHQ",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:3000/api/recipes/public",
+      "status": 304,
+      "ok": false
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:3000/api/recipes/2",
+      "status": 304,
+      "ok": false
+    }
+  ]
+}
