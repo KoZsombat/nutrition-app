@@ -41,6 +41,8 @@ cp .env.example .env
 
 The defaults work for local development. The only value you have to fill in is `BETTER_AUTH_SECRET`, which needs at least 32 characters (`openssl rand -base64 32` makes one). Google login is optional: leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` blank to skip it.
 
+Video recipe imports also need `yt-dlp` and `ffmpeg` on your PATH. On macOS install them with `brew install yt-dlp ffmpeg`; the server Docker image already includes both.
+
 Start Postgres and Mailpit, then create the tables:
 
 ```bash

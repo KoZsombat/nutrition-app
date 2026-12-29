@@ -1,5 +1,6 @@
 FROM node:24-alpine AS base
 WORKDIR /app
+RUN apk add --no-cache yt-dlp ffmpeg
 COPY package*.json ./
 RUN npm ci
 COPY . .
