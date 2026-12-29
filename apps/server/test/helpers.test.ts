@@ -99,3 +99,12 @@ test("parseRecipePage falls back to Open Graph and warns when partial", () => {
   assert.deepEqual(draft.steps, []);
   assert.match(draft.warning ?? "", /part of the recipe/i);
 });
+
+test("parseRecipePage returns no ingredients or steps and warns when the page has no recipe data", () => {
+  const html = "<p>Ingredients: 1 egg. Method: cook it.</p>";
+
+  const draft = parseRecipePage(html, new URL("https://example.com/egg"));
+  assert.deepEqual(draft.ingredients, []);
+  assert.deepEqual(draft.steps, []);
+  assert.match(draft.warning ?? "", /couldn't find a recipe/i);
+});

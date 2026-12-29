@@ -9,6 +9,9 @@ dotenv.config({
   quiet: true,
 });
 
+const emptyToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   FRONTEND_URL: z.url().default("http://localhost:5173"),
@@ -27,9 +30,29 @@ const envSchema = z.object({
 
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+
+  LLM_BASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.url().default("https://api.openai.com/v1"),
+  ),
+  LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  LLM_MODEL: z.preprocess(emptyToUndefined, z.string().optional()),
+  LLM_TRANSCRIBE_MODEL: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).default("whisper-1"),
+  ),
+  LLM_TRANSCRIBE_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  LLM_TRANSCRIBE_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  YTDLP_COOKIES_FILE: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
-const parsed = envSchema.safeParse(process.env);
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(raw: NodeJS.ProcessEnv): z.ZodSafeParseResult<Env> {
+  return envSchema.safeParse(raw);
+}
+
+const parsed = parseEnv(process.env);
 
 if (!parsed.success) {
   console.error("Invalid environment variables:", z.flattenError(parsed.error).fieldErrors);
