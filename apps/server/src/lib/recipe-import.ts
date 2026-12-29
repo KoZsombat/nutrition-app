@@ -3,6 +3,24 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
+import { env } from "../config/env.js";
+import {
+  extractRecipeWithAi,
+  resolveAiConfig,
+  transcribeAudio,
+  type AiConfig,
+  type AudioInput,
+  type RecipeAiInput,
+  type RecipeExtraction,
+} from "./recipe-ai.js";
+import {
+  downloadAudio as downloadAudioDefault,
+  isKnownVideoHost,
+  loadVideoInfo as loadVideoInfoDefault,
+  RecipeMediaError,
+  type MediaOptions,
+  type VideoInfo,
+} from "./recipe-media.js";
 
 // Turns a recipe page or cooking video into an editable draft. Most recipe
 // sites publish schema.org Recipe JSON-LD; when that is missing we fall back
@@ -36,9 +54,6 @@ const MAX_REDIRECTS = 4;
 const FETCH_TIMEOUT_MS = 12_000;
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-const VIDEO_HOSTS =
-  /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com|facebook\.com|twitch\.tv)$/i;
 
 // --- URL safety -----------------------------------------------------------
 // The URL comes from the user, so the server must not be tricked into
@@ -497,6 +512,10 @@ const INGREDIENT_HEADING =
   /^(?:ingredients?(?:\s+list)?|you(?:'|’)ll need|you will need|what you need|shopping list)\s*(?::|$)\s*(.*)$/i;
 const STEP_HEADING =
   /^(?:instructions?|directions?|method|steps?|preparation|how to (?:make|cook|prepare)(?: it| this| them)?)\s*(?::|$)\s*(.*)$/i;
+// A single line that packs both headings is ambiguous ("Ingredients: 1 egg. Method: ...");
+// leave it to the AI fallback instead of guessing one field.
+const INLINE_SECTION_HEADING =
+  /(?:^|[.!?;]\s+)(?:ingredients?|instructions?|directions?|method|steps?|preparation|how to (?:make|cook|prepare)(?: it| this| them)?)\s*(?::|$)/gi;
 const QUANTITY =
   /^(?:\d+(?:[.,/]\d+)?(?:\s*[-–]\s*\d+)?|[¼½¾⅓⅔⅛])\s*(?:cups?|tbsp|tablespoons?|tsp|teaspoons?|g|grams?|kg|ml|l|liters?|oz|ounces?|lbs?|pounds?|cloves?|cans?|slices?|pieces?|pinch(?:es)?|handfuls?)?\b/i;
 const TIMESTAMP = /^\d{1,2}:\d{2}(?::\d{2})?\s*[-–—:)]?\s*/;
@@ -538,6 +557,8 @@ function extractSections(text: string) {
 
     // Headings often start with an emoji or symbol
     const heading = line.replace(/^[^\p{L}\p{N}]+/u, "");
+
+    if ((heading.match(INLINE_SECTION_HEADING) ?? []).length > 1) continue;
 
     const ingredientsHeading = INGREDIENT_HEADING.exec(heading);
     if (ingredientsHeading) {
@@ -658,7 +679,7 @@ function ingredientsFrom(value: unknown) {
 // --- Entry points ---------------------------------------------------------
 
 export function parseRecipePage(html: string, url: URL): RecipeDraft {
-  const sourceType = VIDEO_HOSTS.test(url.hostname) ? "video" : "link";
+  const sourceType = isKnownVideoHost(url.hostname) ? "video" : "link";
   const jsonLd = findRecipeNode(parseJsonLd(html));
   const videoDescription = sourceType === "video" ? youtubeDescription(html) : null;
 
@@ -722,7 +743,80 @@ export function parseRecipePage(html: string, url: URL): RecipeDraft {
   };
 }
 
-export async function importRecipeFromUrl(rawUrl: string): Promise<RecipeDraft> {
+const FALLBACK_TITLE = "Imported recipe";
+const BASE_WARNING_EMPTY =
+  "We couldn't find a recipe in that link. Fill in the details below.";
+const BASE_WARNING_PARTIAL =
+  "We only found part of the recipe. Check the details before saving.";
+const NOT_CONFIGURED = " Automatic recipe extraction is not configured on this server.";
+const GENERIC_CAUSE = " Automatic extraction couldn't read that link.";
+const VIDEO_CAUSE =
+  " Automatic video extraction couldn't read that post; it may be private or need cookies.";
+const PLATFORM_ERROR_MESSAGE = "Couldn't read that video. It may be private or need cookies.";
+
+export type RecipeImportDeps = {
+  lookup?: PublicLookup;
+  request?: PageRequest;
+  aiConfig?: AiConfig | null;
+  cookiesFile?: string;
+  extractRecipe?: (input: RecipeAiInput, config: AiConfig) => Promise<RecipeExtraction>;
+  transcribe?: (audio: AudioInput, config: AiConfig) => Promise<string>;
+  loadVideoInfo?: (url: URL, options?: MediaOptions) => Promise<VideoInfo>;
+  downloadAudio?: (url: URL, options?: MediaOptions) => Promise<AudioInput>;
+};
+
+function baseWarning(draft: RecipeDraft): string {
+  const missingIngredients = draft.ingredients.length === 0;
+  const missingSteps = draft.steps.length === 0;
+  if (missingIngredients && missingSteps) return BASE_WARNING_EMPTY;
+  return BASE_WARNING_PARTIAL;
+}
+
+function buildAiText(draft: RecipeDraft, html: string): string {
+  return [
+    draft.title === FALLBACK_TITLE ? "" : draft.title,
+    draft.description,
+    draft.ingredients.join("\n"),
+    draft.steps.join("\n"),
+    visibleText(html),
+  ]
+    .filter((part) => part.trim().length > 0)
+    .join("\n\n");
+}
+
+function toAiInput(draft: RecipeDraft, text: string): RecipeAiInput {
+  return {
+    url: draft.sourceUrl,
+    title: draft.title === FALLBACK_TITLE ? "" : draft.title,
+    description: draft.description,
+    image: draft.image,
+    ingredients: draft.ingredients,
+    steps: draft.steps,
+    text,
+  };
+}
+
+// Merge validated AI fields only where the draft has no deterministic value.
+// Running this twice preserves fields filled by the first extraction.
+function mergeExtraction(draft: RecipeDraft, extraction: RecipeExtraction): void {
+  if (draft.title === FALLBACK_TITLE && extraction.title) draft.title = extraction.title;
+  if (!draft.description && extraction.description) draft.description = extraction.description;
+  if (!draft.image && extraction.image) draft.image = extraction.image;
+  if (draft.servings == null && extraction.servings != null) {
+    draft.servings = extraction.servings;
+  }
+  if (draft.ingredients.length === 0 && extraction.ingredients.length > 0) {
+    draft.ingredients = extraction.ingredients;
+  }
+  if (draft.steps.length === 0 && extraction.steps.length > 0) {
+    draft.steps = extraction.steps;
+  }
+}
+
+export async function importRecipeFromUrl(
+  rawUrl: string,
+  deps: RecipeImportDeps = {},
+): Promise<RecipeDraft> {
   let start: URL;
   try {
     start = new URL(rawUrl);
@@ -730,6 +824,104 @@ export async function importRecipeFromUrl(rawUrl: string): Promise<RecipeDraft> 
     throw new RecipeImportError("That doesn't look like a valid link", 400);
   }
 
-  const { html, url } = await fetchPage(start);
-  return parseRecipePage(html, url);
+  const fetchOptions: { lookup?: PublicLookup; request?: PageRequest } = {};
+  if (deps.lookup) fetchOptions.lookup = deps.lookup;
+  if (deps.request) fetchOptions.request = deps.request;
+  const { html, url } = await fetchPage(start, fetchOptions);
+  const draft = parseRecipePage(html, url);
+
+  // Complete deterministic drafts never touch AI or media.
+  if (draft.ingredients.length > 0 && draft.steps.length > 0) return draft;
+
+  const aiConfig = deps.aiConfig === undefined ? resolveAiConfig(env) : deps.aiConfig;
+  if (!aiConfig) {
+    draft.warning = baseWarning(draft) + NOT_CONFIGURED;
+    return draft;
+  }
+
+  const cookiesFile = deps.cookiesFile ?? (env.YTDLP_COOKIES_FILE?.trim() || undefined);
+  const mediaOptions: MediaOptions = {};
+  if (cookiesFile) mediaOptions.cookiesFile = cookiesFile;
+  const extractRecipe = deps.extractRecipe ?? extractRecipeWithAi;
+  const transcribe = deps.transcribe ?? transcribeAudio;
+  const loadVideoInfo = deps.loadVideoInfo ?? loadVideoInfoDefault;
+  const downloadAudio = deps.downloadAudio ?? downloadAudioDefault;
+  const isVideo = isKnownVideoHost(url.hostname);
+
+  let text = buildAiText(draft, html);
+  let loadVideoFailed = false;
+  let downloadFailed = false;
+  let downloadError: unknown;
+  let transcribeFailed = false;
+  let extractFailed = false;
+
+  if (isVideo) {
+    try {
+      const info = await loadVideoInfo(url, mediaOptions);
+      if (draft.title === FALLBACK_TITLE && info.title) draft.title = info.title;
+      if (!draft.description && info.description) draft.description = info.description;
+      if (!draft.image && info.thumbnail) draft.image = info.thumbnail;
+      if (info.description) text += `\n\n${info.description}`;
+      if (info.subtitleText) text += `\n\n${info.subtitleText}`;
+    } catch {
+      loadVideoFailed = true;
+    }
+  }
+
+  try {
+    mergeExtraction(draft, await extractRecipe(toAiInput(draft, text), aiConfig));
+  } catch {
+    extractFailed = true;
+  }
+
+  if (isVideo && (draft.ingredients.length === 0 || draft.steps.length === 0)) {
+    let audio: AudioInput | null = null;
+    try {
+      audio = await downloadAudio(url, mediaOptions);
+    } catch (error) {
+      downloadFailed = true;
+      downloadError = error;
+    }
+
+    if (audio) {
+      let transcript = "";
+      try {
+        transcript = (await transcribe(audio, aiConfig)).trim();
+      } catch {
+        transcribeFailed = true;
+      }
+
+      if (transcript) {
+        text += `\n\n${transcript}`;
+        try {
+          mergeExtraction(draft, await extractRecipe(toAiInput(draft, text), aiConfig));
+        } catch {
+          extractFailed = true;
+        }
+      }
+    }
+  }
+
+  if (draft.ingredients.length > 0 && draft.steps.length > 0) {
+    draft.warning = null;
+    return draft;
+  }
+
+  let warning = baseWarning(draft);
+  if (downloadFailed) {
+    if (
+      downloadError instanceof RecipeMediaError &&
+      downloadError.message !== PLATFORM_ERROR_MESSAGE
+    ) {
+      warning += ` ${downloadError.message}`;
+    } else {
+      warning += VIDEO_CAUSE;
+    }
+  } else if (loadVideoFailed) {
+    warning += VIDEO_CAUSE;
+  } else if (transcribeFailed || extractFailed) {
+    warning += GENERIC_CAUSE;
+  }
+  draft.warning = warning;
+  return draft;
 }

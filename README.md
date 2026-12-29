@@ -41,7 +41,9 @@ cp .env.example .env
 
 The defaults work for local development. The only value you have to fill in is `BETTER_AUTH_SECRET`, which needs at least 32 characters (`openssl rand -base64 32` makes one). Google login is optional: leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` blank to skip it.
 
-Video recipe imports also need `yt-dlp` and `ffmpeg` on your PATH. On macOS install them with `brew install yt-dlp ffmpeg`; the server Docker image already includes both.
+Video recipe imports also need `yt-dlp` and `ffmpeg` on your PATH. On macOS install them with `brew install yt-dlp ffmpeg`; the server Docker image already includes both. Set `YTDLP_COOKIES_FILE` to a Netscape cookie file when importing login-walled posts (public posts need no cookies).
+
+Recipe import parses JSON-LD and page markup first. When ingredients or steps are still missing, it sends the page text to an OpenAI-compatible chat model configured with `LLM_BASE_URL` (default `https://api.openai.com/v1`), `LLM_API_KEY` and `LLM_MODEL`; leave `LLM_API_KEY`/`LLM_MODEL` blank and imports still return a partial draft with a warning that automatic extraction is unavailable. For known video hosts it also reads yt-dlp metadata and subtitles, and if the recipe is still incomplete it transcribes up to 10 minutes / 25 MB of audio through the configured transcription endpoint (`LLM_TRANSCRIBE_MODEL`, default `whisper-1`).
 
 Start Postgres and Mailpit, then create the tables:
 
