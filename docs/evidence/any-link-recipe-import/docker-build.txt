@@ -1,0 +1,231 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 428B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/node:24-alpine
+#2 ...
+
+#3 [auth] library/node:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/node:24-alpine
+#2 DONE 1.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 59B done
+#4 DONE 0.0s
+
+#5 [base 1/6] FROM docker.io/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+#5 resolve docker.io/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f 0.0s done
+#5 DONE 0.0s
+
+#6 [base 2/6] WORKDIR /app
+#6 CACHED
+
+#7 [internal] load build context
+#7 transferring context: 399.17kB 0.0s done
+#7 DONE 0.0s
+
+#8 [base 3/6] RUN apk add --no-cache yt-dlp ffmpeg
+#8 0.517 (  1/149) Installing libSvtAv1Enc (4.3.1-r0)
+#8 0.558 (  2/149) Installing aom-libs (3.15.3-r0)
+#8 0.630 (  3/149) Installing libxau (1.0.12-r0)
+#8 0.646 (  4/149) Installing libmd (1.3.0-r0)
+#8 0.670 (  5/149) Installing libbsd (0.12.2-r0)
+#8 0.686 (  6/149) Installing libxdmcp (1.1.5-r1)
+#8 0.700 (  7/149) Installing libxcb (1.17.0-r2)
+#8 0.721 (  8/149) Installing libx11 (1.8.14-r0)
+#8 0.761 (  9/149) Installing hwdata-pci (0.413-r0)
+#8 0.783 ( 10/149) Installing libpciaccess (0.19-r0)
+#8 0.800 ( 11/149) Installing libdrm (2.4.134-r0)
+#8 0.820 ( 12/149) Installing libxext (1.3.7-r0)
+#8 0.834 ( 13/149) Installing libxfixes (6.0.2-r0)
+#8 0.852 ( 14/149) Installing libffi (3.8.3-r0)
+#8 0.867 ( 15/149) Installing wayland-libs-client (1.26.0-r0)
+#8 0.882 ( 16/149) Installing libva (2.24.1-r0)
+#8 0.899 ( 17/149) Installing libvdpau (1.5-r4)
+#8 0.915 ( 18/149) Installing ffmpeg-libavutil (9.1-r0)
+#8 0.945 ( 19/149) Installing libdav1d (1.5.5-r0)
+#8 0.962 ( 20/149) Installing brotli-libs (1.2.1-r0)
+#8 0.980 ( 21/149) Installing libhwy (1.4.0-r1)
+#8 1.000 ( 22/149) Installing lcms2 (2.19.1-r0)
+#8 1.017 ( 23/149) Installing libjxl (0.12.0-r1)
+#8 1.054 ( 24/149) Installing lame-libs (3.100-r5)
+#8 1.221 ( 25/149) Installing opus (1.6.1-r0)
+#8 1.244 ( 26/149) Installing rav1e-libs (0.8.1-r0)
+#8 1.270 ( 27/149) Installing libgomp (15.2.0-r9)
+#8 1.289 ( 28/149) Installing soxr (0.1.3-r7)
+#8 1.310 ( 29/149) Installing ffmpeg-libswresample (9.1-r0)
+#8 1.327 ( 30/149) Installing libogg (1.3.6-r0)
+#8 1.343 ( 31/149) Installing libtheora (1.2.0-r1)
+#8 1.370 ( 32/149) Installing libvorbis (1.3.7-r2)
+#8 1.391 ( 33/149) Installing libvpx (1.17.0-r0)
+#8 1.435 ( 34/149) Installing libsharpyuv (1.6.0-r0)
+#8 1.450 ( 35/149) Installing libwebp (1.6.0-r0)
+#8 1.468 ( 36/149) Installing libwebpmux (1.6.0-r0)
+#8 1.488 ( 37/149) Installing x264-libs (0.164.3108-r1)
+#8 1.519 ( 38/149) Installing numactl (2.0.19-r0)
+#8 1.537 ( 39/149) Installing x265-libs (4.2-r0)
+#8 1.589 ( 40/149) Installing xvidcore (1.3.7-r2)
+#8 1.608 ( 41/149) Installing ffmpeg-libavcodec (9.1-r0)
+#8 1.751 ( 42/149) Installing alsa-lib (1.2.16.1-r0)
+#8 1.774 ( 43/149) Installing libexpat (2.11.0-r0)
+#8 1.804 ( 44/149) Installing libbz2 (1.0.8-r6)
+#8 1.818 ( 45/149) Installing libpng (1.6.59-r0)
+#8 1.832 ( 46/149) Installing freetype (2.14.3-r0)
+#8 1.849 ( 47/149) Installing fontconfig (2.18.4-r0)
+#8 1.871 ( 48/149) Installing fribidi (1.0.18-r1)
+#8 1.886 ( 49/149) Installing libintl (1.0-r0)
+#8 1.901 ( 50/149) Installing libeconf (0.8.8-r0)
+#8 1.915 ( 51/149) Installing libblkid (2.42.4-r3)
+#8 1.940 ( 52/149) Installing libmount (2.42.4-r3)
+#8 1.959 ( 53/149) Installing pcre2 (10.49-r0)
+#8 1.977 ( 54/149) Installing glib (2.90.2-r0)
+#8 2.019 ( 55/149) Installing graphite2 (1.3.15-r0)
+#8 2.034 ( 56/149) Installing harfbuzz (15.1.0-r0)
+#8 2.068 ( 57/149) Installing libunibreak (6.1-r0)
+#8 2.080 ( 58/149) Installing libass (0.17.5-r0)
+#8 2.092 ( 59/149) Installing libudfread (1.2.0-r1)
+#8 2.106 ( 60/149) Installing libbluray (1.5.0-r0)
+#8 2.124 ( 61/149) Installing libdvdcss (1.4.3-r0)
+#8 2.136 ( 62/149) Installing libdvdread (6.1.3-r2)
+#8 2.148 ( 63/149) Installing libdvdnav (6.1.1-r1)
+#8 2.162 ( 64/149) Installing mpg123-libs (1.33.7-r0)
+#8 2.178 ( 65/149) Installing libopenmpt (0.8.10-r0)
+#8 2.201 ( 66/149) Installing cjson (1.7.19-r1)
+#8 2.213 ( 67/149) Installing mbedtls3 (3.6.8-r0)
+#8 2.439 ( 68/149) Installing librist (0.2.15-r0)
+#8 2.453 ( 69/149) Installing libsrt (1.5.5-r0)
+#8 2.472 ( 70/149) Installing libssh (0.12.2-r0)
+#8 2.490 ( 71/149) Installing xz-libs (5.8.5-r0)
+#8 2.505 ( 72/149) Installing libxml2 (2.13.9-r5)
+#8 2.543 ( 73/149) Installing libsodium (1.0.22-r0)
+#8 2.564 ( 74/149) Installing libzmq (4.3.5-r2)
+#8 2.585 ( 75/149) Installing ffmpeg-libavformat (9.1-r0)
+#8 2.627 ( 76/149) Installing serd-libs (0.32.10-r0)
+#8 2.643 ( 77/149) Installing zix-libs (0.8.2-r0)
+#8 2.658 ( 78/149) Installing sord-libs (0.16.22-r0)
+#8 2.672 ( 79/149) Installing sratom (0.6.22-r0)
+#8 2.695 ( 80/149) Installing lilv-libs (0.28.0-r0)
+#8 2.710 ( 81/149) Installing libdovi (3.3.2-r0)
+#8 2.731 ( 82/149) Installing spirv-tools (1.4.357.0-r0)
+#8 2.799 ( 83/149) Installing glslang-libs (1.4.341.0-r0)
+#8 2.826 ( 84/149) Installing shaderc (2026.1-r0)
+#8 2.840 ( 85/149) Installing vulkan-loader (1.4.360-r0)
+#8 2.856 ( 86/149) Installing libplacebo (7.387.0-r0)
+#8 2.880 ( 87/149) Installing ffmpeg-libswscale (9.1-r0)
+#8 2.905 ( 88/149) Installing vidstab (1.1.2-r0)
+#8 2.923 ( 89/149) Installing zimg (3.0.6-r0)
+#8 2.941 ( 90/149) Installing ffmpeg-libavfilter (9.1-r0)
+#8 2.987 ( 91/149) Installing libasyncns (0.8-r5)
+#8 3.000 ( 92/149) Installing dbus-libs (1.16.6-r0)
+#8 3.019 ( 93/149) Installing libltdl (2.6.2-r1)
+#8 3.032 ( 94/149) Installing orc (0.4.42-r1)
+#8 3.053 ( 95/149) Installing libflac (1.5.0-r0)
+#8 3.071 ( 96/149) Installing libsndfile (1.2.2-r3)
+#8 3.092 ( 97/149) Installing speexdsp (1.2.1-r2)
+#8 3.111 ( 98/149) Installing tdb-libs (1.4.15-r1)
+#8 3.127 ( 99/149) Installing libpulse (17.0-r10)
+#8 3.153 (100/149) Installing sndio-libs (1.11.0-r0)
+#8 3.167 (101/149) Installing libjpeg-turbo (3.1.3-r0)
+#8 3.182 (102/149) Installing json-c (0.19-r1)
+#8 3.198 (103/149) Installing v4l-utils-libs (1.32.0-r1)
+#8 3.220 (104/149) Installing ffmpeg-libavdevice (9.1-r0)
+#8 3.235 (105/149) Installing ffmpeg (9.1-r0)
+#8 3.257 (106/149) Installing libattr (2.5.2-r2)
+#8 3.270 (107/149) Installing attr (2.5.2-r2)
+#8 3.286 (108/149) Installing ca-certificates (20261020-r0)
+#8 3.313 (109/149) Installing mpdecimal (4.0.1-r0)
+#8 3.329 (110/149) Installing ncurses-terminfo-base (6.6_p20261114-r0)
+#8 3.348 (111/149) Installing libncursesw (6.6_p20261114-r0)
+#8 3.365 (112/149) Installing libpanelw (6.6_p20261114-r0)
+#8 3.385 (113/149) Installing readline (8.3.3-r1)
+#8 3.403 (114/149) Installing sqlite-libs (3.54.1-r1)
+#8 3.431 (115/149) Installing python3 (3.14.11-r0)
+#8 3.593 (116/149) Installing python3-pycache-pyc0 (3.14.11-r0)
+#8 3.676 (117/149) Installing pyc (3.14.11-r0)
+#8 3.676 (118/149) Installing py3-brotli-pyc (1.2.1-r0)
+#8 3.692 (119/149) Installing python3-pyc (3.14.11-r0)
+#8 3.692 (120/149) Installing py3-brotli (1.2.1-r0)
+#8 3.712 (121/149) Installing py3-mutagen (1.48.0-r0)
+#8 3.735 (122/149) Installing py3-mutagen-pyc (1.48.0-r0)
+#8 3.756 (123/149) Installing gmp (6.3.0-r4)
+#8 3.772 (124/149) Installing py3-pycryptodomex (3.24.2-r0)
+#8 3.814 (125/149) Installing py3-pycryptodomex-pyc (3.24.2-r0)
+#8 3.843 (126/149) Installing py3-cparser (3.0-r1)
+#8 3.858 (127/149) Installing py3-cparser-pyc (3.0-r1)
+#8 3.875 (128/149) Installing py3-cffi (2.1.1-r0)
+#8 3.921 (129/149) Installing py3-cffi-pyc (2.1.1-r0)
+#8 3.940 (130/149) Installing py3-cryptography (50.0.0-r0)
+#8 3.994 (131/149) Installing py3-cryptography-pyc (50.0.0-r0)
+#8 4.022 (132/149) Installing py3-jeepney (0.9.0-r1)
+#8 4.039 (133/149) Installing py3-jeepney-pyc (0.9.0-r1)
+#8 4.055 (134/149) Installing py3-secretstorage (3.5.0-r1)
+#8 4.069 (135/149) Installing py3-secretstorage-pyc (3.5.0-r1)
+#8 4.085 (136/149) Installing py3-websockets (17.4-r0)
+#8 4.108 (137/149) Installing py3-websockets-pyc (17.4-r0)
+#8 4.131 (138/149) Installing icu-data-en (78.3-r0)
+#8 4.160   Executing icu-data-en-78.3-r0.post-install
+#8 4.161   * If you need ICU with non-English locales and legacy charset support, install
+#8 4.161   * package icu-data-full.
+#8 4.161 (139/149) Installing icu-libs (78.3-r0)
+#8 4.199 (140/149) Installing nghttp2-libs (1.71.0-r0)
+#8 4.215 (141/149) Installing simdutf (9.4.0-r0)
+#8 4.234 (142/149) Installing zstd-libs (1.6.0-r1)
+#8 4.254 (143/149) Installing deno (2.9.8-r0)
+#8 5.287 (144/149) Installing yt-dlp-ejs-rt-deno (0.9.0-r0)
+#8 5.287 (145/149) Installing yt-dlp-ejs (0.9.0-r0)
+#8 5.305 (146/149) Installing yt-dlp-ejs-pyc (0.9.0-r0)
+#8 5.323 (147/149) Installing yt-dlp-core (2026.12.12-r0)
+#8 5.432 (148/149) Installing yt-dlp-core-pyc (2026.12.12-r0)
+#8 5.551 (149/149) Installing yt-dlp (2026.12.12-r0)
+#8 5.551 Executing busybox-1.38.0-r9.trigger
+#8 5.554 Executing glib-2.90.2-r0.trigger
+#8 5.556 Executing ca-certificates-20261020-r0.trigger
+#8 5.582 OK: 296.7 MiB in 168 packages
+#8 DONE 5.9s
+
+#9 [base 4/6] COPY package*.json ./
+#9 DONE 0.0s
+
+#10 [base 5/6] RUN npm ci
+#10 2.556 
+#10 2.556 added 141 packages, and audited 142 packages in 2s
+#10 2.556 
+#10 2.557 39 packages are looking for funding
+#10 2.557   run `npm fund` for details
+#10 2.570 
+#10 2.570 7 vulnerabilities (1 low, 3 moderate, 2 high, 1 critical)
+#10 2.570 
+#10 2.570 To address all issues, run:
+#10 2.570   npm audit fix
+#10 2.570 
+#10 2.570 Run `npm audit` for details.
+#10 2.571 npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+#10 2.571 npm warn install-scripts   esbuild@0.25.12 (postinstall: node install.js)
+#10 2.571 npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+#10 2.571 npm warn install-scripts
+#10 2.571 npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+#10 2.571 npm notice
+#10 2.571 npm notice New major version of npm available! 11.21.3 -> 12.2.3
+#10 2.571 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#10 2.571 npm notice To update run: npm install -g npm@12.2.3
+#10 2.571 npm notice
+#10 DONE 2.9s
+
+#11 [base 6/6] COPY . .
+#11 DONE 0.0s
+
+#12 exporting to image
+#12 exporting layers
+#12 exporting layers 5.4s done
+#12 exporting manifest sha256:1d646f3e0a98bfb0bf0f403be4c31e1d11a3dcdf2691089f715aba77139fe6ab done
+#12 exporting config sha256:c82361cc4cf99c70cc9d0bcd15dc0bbdf74bf933164bdab2ab1ad435978af1f1 done
+#12 exporting attestation manifest sha256:5056bb82d967efe4717c0ea81ea7dc625d688f3d24a50a05a7a0aa3c1b8d4895 done
+#12 exporting manifest list sha256:b78f0ed2e3019023650c9423d2d970e970f96edde1954c62f2cc1e8b3ada1299 done
+#12 naming to docker.io/library/nutrition-server:verify done
+#12 unpacking to docker.io/library/nutrition-server:verify
+#12 unpacking to docker.io/library/nutrition-server:verify 2.3s done
+#12 DONE 7.8s

@@ -1,0 +1,48 @@
+
+> client@0.0.0 lint
+> eslint .
+
+
+> client@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /Users/zsombor/Documents/old/nutrition-app/apps/client
+
+
+ Test Files  10 passed (10)
+      Tests  49 passed (49)
+   Start at  19:44:55
+   Duration  212ms (tests 46%, import 30%, transform 17%, worker 7%)
+
+
+> client@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.1 building client environment for production...
+transforming...
+✓ 428 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                          0.76 kB
+dist/index.html                                    1.97 kB │ gzip:   0.88 kB
+dist/assets/index-CJIF6qYu.css                    61.94 kB │ gzip:  11.62 kB
+dist/assets/workbox-window.prod.es5-Bd17z0YL.js    5.65 kB │ gzip:   2.20 kB
+dist/assets/dist-D5D8XXdA.js                       8.04 kB │ gzip:   3.19 kB
+dist/assets/esm-BmjxaYUB.js                       26.87 kB │ gzip:   6.99 kB
+dist/assets/esm-BGRWGqjG.js                      454.08 kB │ gzip: 120.16 kB
+dist/assets/index-CWAQAlJo.js                    571.68 kB │ gzip: 178.20 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.19s
+
+PWA v2.0.0
+mode      generateSW
+precache  11 entries (1103.77 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-9c191d2f.js
