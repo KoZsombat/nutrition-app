@@ -1,11 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   LuCamera,
   LuImage,
   LuLink,
   LuPlus,
-  LuShare2,
   LuTrash2,
   LuTriangleAlert,
   LuX,
@@ -15,16 +14,15 @@ import FormActions from "../components/FormActions";
 import FormField from "../components/FormField";
 import ModalPage from "../components/ModalPage";
 import ScreenSkeleton from "../components/ScreenSkeleton";
-import { useToast } from "../lib/toast";
 import { useCachedQuery } from "../hooks/useCachedQuery";
 import { errorText } from "../hooks/useAsync";
 import { useOnline } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import * as api from "../lib/api";
-import { copyText } from "../lib/clipboard";
 import { emptyRecipeForm, parseRecipeForm, type RecipeForm } from "../lib/forms";
 import { fileToImageDataUrl } from "../lib/image";
-import { CACHE_KEYS, cacheRemove, isOnline } from "../lib/offline";
+import { CACHE_KEYS, clearRecipeCaches, isOnline } from "../lib/offline";
+import { parseRecipeId, recipeViewPath } from "../lib/recipeRoutes";
 import type { Recipe } from "../lib/types";
 
 const toForm = (recipe: Recipe): RecipeForm => ({
@@ -36,6 +34,7 @@ const toForm = (recipe: Recipe): RecipeForm => ({
   steps: recipe.steps.length > 0 ? recipe.steps : [""],
   sourceUrl: recipe.sourceUrl,
   sourceType: recipe.sourceType,
+  isPublic: recipe.isPublic,
 });
 
 const isImageSource = (value: string | null) =>
@@ -43,17 +42,32 @@ const isImageSource = (value: string | null) =>
 
 export default function RecipePage() {
   const userId = useUserId();
-  const recipeId = Number(useParams().id) || null;
-  const isNew = recipeId === null;
+  const { id } = useParams();
+  const isNew = id === undefined;
+  const recipeId = parseRecipeId(id);
   const title = isNew ? "New recipe" : "Edit recipe";
+  const [deniedId, setDeniedId] = useState<number | null>(null);
 
   const { data, error, loading, reload } = useCachedQuery(
     userId,
     recipeId ? CACHE_KEYS.recipe(userId, recipeId) : null,
-    () => api.getRecipe(userId, recipeId!),
+    async () => {
+      try {
+        return await api.getRecipe(userId, recipeId!);
+      } catch (error) {
+        if (error instanceof api.ApiError && (error.status === 403 || error.status === 404)) {
+          setDeniedId(recipeId);
+        }
+        throw error;
+      }
+    },
   );
 
   if (isNew) return <RecipeEditor userId={userId} recipe={null} title={title} />;
+  if (recipeId === null) return <Navigate to="/recipes" replace />;
+  if (data === undefined && deniedId === recipeId && !loading) {
+    return <Navigate to={recipeViewPath(recipeId)} replace />;
+  }
 
   if (data === undefined) {
     if (loading && !error) {
@@ -99,7 +113,6 @@ function RecipeEditor({
   title: string;
 }) {
   const navigate = useNavigate();
-  const toast = useToast();
   const online = useOnline();
   const [searchParams] = useSearchParams();
 
@@ -115,7 +128,6 @@ function RecipeEditor({
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [shareNote, setShareNote] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const preview = isImageSource(form.image) && !imageBroken ? form.image : null;
@@ -178,7 +190,8 @@ function RecipeEditor({
     setNotice(null);
     try {
       const draft = await api.importRecipe(userId, url);
-      setForm({
+      setForm((current) => ({
+        ...current,
         title: draft.title,
         description: draft.description,
         image: draft.image,
@@ -187,7 +200,7 @@ function RecipeEditor({
         steps: draft.steps.length > 0 ? draft.steps : [""],
         sourceUrl: draft.sourceUrl,
         sourceType: draft.sourceType,
-      });
+      }));
       setImageBroken(false);
       setImageUrl(draft.image && !draft.image.startsWith("data:") ? draft.image : "");
       setNotice(draft.warning ?? "Recipe imported. Check the details, then save.");
@@ -216,11 +229,11 @@ function RecipeEditor({
 
     setSaving(true);
     try {
-      if (recipe) await api.updateRecipe(userId, recipe.id, parsed);
-      else await api.createRecipe(userId, parsed);
-      await cacheRemove(CACHE_KEYS.recipes(userId));
-      if (recipe) await cacheRemove(CACHE_KEYS.recipe(userId, recipe.id));
-      navigate("/recipes");
+      const saved = recipe
+        ? await api.updateRecipe(userId, recipe.id, parsed)
+        : await api.createRecipe(userId, parsed);
+      await clearRecipeCaches(userId, saved.id);
+      navigate(recipeViewPath(saved.id));
     } catch (error) {
       setFormError(errorText(error));
       setSaving(false);
@@ -238,8 +251,7 @@ function RecipeEditor({
     setFormError(null);
     try {
       await api.deleteRecipe(userId, recipe.id);
-      await cacheRemove(CACHE_KEYS.recipes(userId));
-      await cacheRemove(CACHE_KEYS.recipe(userId, recipe.id));
+      await clearRecipeCaches(userId, recipe.id);
       setDeleteOpen(false);
       navigate("/recipes");
     } catch (error) {
@@ -249,48 +261,12 @@ function RecipeEditor({
     }
   }
 
-  async function handleShare() {
-    const ingredients = form.ingredients.map((line) => line.trim()).filter(Boolean);
-    const steps = form.steps.map((line) => line.trim()).filter(Boolean);
-    const lines = [form.title.trim() || "Recipe"];
-
-    if (form.description.trim()) lines.push("", form.description.trim());
-    if (ingredients.length > 0) {
-      lines.push("", "Ingredients", ...ingredients.map((line) => `• ${line}`));
-    }
-    if (steps.length > 0) {
-      lines.push("", "Method", ...steps.map((line, i) => `${i + 1}. ${line}`));
-    }
-    if (form.sourceUrl) lines.push("", form.sourceUrl);
-
-    const text = lines.join("\n");
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: form.title.trim() || "Recipe", text });
-        toast.show("Recipe shared");
-        return;
-      } catch (error) {
-        // The user closed the share sheet; don't copy behind their back
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-
-    const copied = await copyText(text);
-    setShareNote(copied ? "Recipe copied to clipboard" : "Couldn't copy the recipe");
-  }
-
   return (
     <ModalPage
       title={title}
       closeTo="/recipes"
       width="lg"
       error={formError}
-      actions={
-        <button type="button" onClick={() => void handleShare()} className="btn btn-soft btn-small">
-          <LuShare2 size={16} aria-hidden="true" />
-          Share
-        </button>
-      }
     >
       <div className="import-box">
         <p className="switch-title">Import from a link or video</p>
@@ -476,7 +452,47 @@ function RecipeEditor({
           </p>
         )}
 
-        {shareNote && <p className="helper">{shareNote}</p>}
+        <fieldset className="field-box visibility-field">
+          <legend className="field-label">Visibility</legend>
+          <div className="visibility-options">
+            <label
+              className={`visibility-option${form.isPublic ? "" : " visibility-option--active"}`}
+            >
+              <input
+                type="radio"
+                name="recipe-visibility"
+                value="private"
+                checked={!form.isPublic}
+                onChange={() => update({ isPublic: false })}
+              />
+              <span>
+                <span className="visibility-option-title">Private</span>
+                <span className="visibility-option-copy">Only you can see this recipe.</span>
+              </span>
+            </label>
+            <label
+              className={`visibility-option${form.isPublic ? " visibility-option--active" : ""}`}
+            >
+              <input
+                type="radio"
+                name="recipe-visibility"
+                value="public"
+                checked={form.isPublic}
+                onChange={() => update({ isPublic: true })}
+              />
+              <span>
+                <span className="visibility-option-title">Public</span>
+                <span className="visibility-option-copy">
+                  All signed-in users can see this recipe.
+                </span>
+              </span>
+            </label>
+          </div>
+          <p className="helper">
+            Private recipes are only visible to you. Public recipes are visible to all signed-in
+            users.
+          </p>
+        </fieldset>
 
         <FormActions
           submitLabel={recipe ? "Save changes" : "Save recipe"}

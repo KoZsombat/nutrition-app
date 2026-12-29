@@ -14,6 +14,8 @@ export const CACHE_KEYS = {
   history: (userId: string) => `history:${userId}`,
   recipes: (userId: string) => `recipes:${userId}`,
   recipe: (userId: string, id: number) => `recipe:${userId}:${id}`,
+  publicRecipes: (userId: string) => `publicRecipes:${userId}`,
+  recipeView: (userId: string, id: number) => `recipeView:${userId}:${id}`,
 };
 
 export type FlushResult = { ok: boolean; remaining: number; error: string | null };
@@ -80,6 +82,15 @@ export async function cacheRemove(key: string): Promise<void> {
   } catch {
     // ignore
   }
+}
+
+// Drop every cached recipe surface affected by a create/update/delete
+export async function clearRecipeCaches(userId: string, recipeId?: number): Promise<void> {
+  const keys = [CACHE_KEYS.recipes(userId), CACHE_KEYS.publicRecipes(userId)];
+  if (recipeId !== undefined) {
+    keys.push(CACHE_KEYS.recipe(userId, recipeId), CACHE_KEYS.recipeView(userId, recipeId));
+  }
+  await Promise.all(keys.map((key) => cacheRemove(key)));
 }
 
 // ---------------------------------------------------------------------------

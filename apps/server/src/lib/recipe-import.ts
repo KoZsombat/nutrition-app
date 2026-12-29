@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { env } from "../config/env.js";
 import {
   extractRecipeWithAi,
+  inferRecipeSteps,
   resolveAiConfig,
   transcribeAudio,
   type AiConfig,
@@ -753,6 +754,13 @@ const GENERIC_CAUSE = " Automatic extraction couldn't read that link.";
 const VIDEO_CAUSE =
   " Automatic video extraction couldn't read that post; it may be private or need cookies.";
 
+export const GENERIC_FALLBACK_STEP =
+  "Prepare this recipe using the listed ingredients and your preferred cooking method.";
+export const INFERRED_STEPS_WARNING =
+  "Some steps were inferred from the available details. Review them before saving.";
+export const GENERIC_STEPS_WARNING =
+  "Steps were guessed as a fallback. Review them before saving.";
+
 export type RecipeImportDeps = {
   lookup?: PublicLookup;
   request?: PageRequest;
@@ -760,6 +768,7 @@ export type RecipeImportDeps = {
   cookiesFile?: string;
   extractRecipe?: (input: RecipeAiInput, config: AiConfig) => Promise<RecipeExtraction>;
   transcribe?: (audio: AudioInput, config: AiConfig) => Promise<string>;
+  inferSteps?: (input: RecipeAiInput, config: AiConfig) => Promise<string[]>;
   loadVideoInfo?: (url: URL, options?: MediaOptions) => Promise<VideoInfo>;
   downloadAudio?: (url: URL, options?: MediaOptions) => Promise<AudioInput>;
 };
@@ -833,39 +842,71 @@ export async function importRecipeFromUrl(
   if (draft.ingredients.length > 0 && draft.steps.length > 0) return draft;
 
   const aiConfig = deps.aiConfig === undefined ? resolveAiConfig(env) : deps.aiConfig;
-  if (!aiConfig) {
-    draft.warning = baseWarning(draft) + NOT_CONFIGURED;
-    return draft;
-  }
-
   const cookiesFile = deps.cookiesFile ?? (env.YTDLP_COOKIES_FILE?.trim() || undefined);
   const mediaOptions: MediaOptions = {};
   if (cookiesFile) mediaOptions.cookiesFile = cookiesFile;
-  const extractRecipe = deps.extractRecipe ?? extractRecipeWithAi;
-  const transcribe = deps.transcribe ?? transcribeAudio;
-  const loadVideoInfo = deps.loadVideoInfo ?? loadVideoInfoDefault;
-  const downloadAudio = deps.downloadAudio ?? downloadAudioDefault;
   const isVideo = isKnownVideoHost(url.hostname);
+  const loadVideoInfo = deps.loadVideoInfo ?? loadVideoInfoDefault;
 
-  let text = buildAiText(draft, html);
   let loadVideoFailed = false;
-  let downloadFailed = false;
-  let downloadError: unknown;
-  let transcribeFailed = false;
-  let extractFailed = false;
+  let videoDescription: string | null = null;
+  let videoSubtitle: string | null = null;
 
+  // Video metadata/subtitles are deterministic sources and are attempted even
+  // when AI is not configured; audio download and transcription are not.
   if (isVideo) {
     try {
       const info = await loadVideoInfo(url, mediaOptions);
       if (draft.title === FALLBACK_TITLE && info.title) draft.title = info.title;
       if (!draft.description && info.description) draft.description = info.description;
       if (!draft.image && info.thumbnail) draft.image = info.thumbnail;
-      if (info.description) text += `\n\n${info.description}`;
-      if (info.subtitleText) text += `\n\n${info.subtitleText}`;
+      videoDescription = info.description;
+      videoSubtitle = info.subtitleText;
+      for (const candidate of [info.description, info.subtitleText]) {
+        if (!candidate) continue;
+        const parsed = extractSections(candidate);
+        if (draft.ingredients.length === 0 && parsed.ingredients.length > 0) {
+          draft.ingredients = parsed.ingredients;
+        }
+        if (draft.steps.length === 0 && parsed.steps.length > 0) {
+          draft.steps = parsed.steps;
+        }
+        if (draft.ingredients.length > 0 && draft.steps.length > 0) break;
+      }
     } catch {
       loadVideoFailed = true;
     }
   }
+
+  if (draft.ingredients.length > 0 && draft.steps.length > 0) {
+    draft.warning = null;
+    return draft;
+  }
+
+  if (!aiConfig) {
+    if (isVideo && draft.ingredients.length > 0 && draft.steps.length === 0) {
+      draft.steps = [GENERIC_FALLBACK_STEP];
+      draft.warning = GENERIC_STEPS_WARNING;
+      return draft;
+    }
+    draft.warning = baseWarning(draft) + NOT_CONFIGURED;
+    return draft;
+  }
+
+  const extractRecipe = deps.extractRecipe ?? extractRecipeWithAi;
+  const transcribe = deps.transcribe ?? transcribeAudio;
+  const downloadAudio = deps.downloadAudio ?? downloadAudioDefault;
+  const inferSteps = deps.inferSteps ?? inferRecipeSteps;
+
+  let text = buildAiText(draft, html);
+  if (videoDescription && videoDescription !== draft.description) {
+    text += `\n\n${videoDescription}`;
+  }
+  if (videoSubtitle) text += `\n\n${videoSubtitle}`;
+  let downloadFailed = false;
+  let downloadError: unknown;
+  let transcribeFailed = false;
+  let extractFailed = false;
 
   try {
     mergeExtraction(draft, await extractRecipe(toAiInput(draft, text), aiConfig));
@@ -903,6 +944,30 @@ export async function importRecipeFromUrl(
 
   if (draft.ingredients.length > 0 && draft.steps.length > 0) {
     draft.warning = null;
+    return draft;
+  }
+
+  let inferred = false;
+  if (draft.ingredients.length > 0 && draft.steps.length === 0) {
+    try {
+      const steps = await inferSteps(toAiInput(draft, text), aiConfig);
+      if (steps.length > 0) {
+        draft.steps = steps;
+        inferred = true;
+      }
+    } catch {
+      // Inference is best-effort; fall through to warnings or video fallback.
+    }
+  }
+
+  if (draft.ingredients.length > 0 && draft.steps.length > 0) {
+    draft.warning = inferred ? INFERRED_STEPS_WARNING : null;
+    return draft;
+  }
+
+  if (isVideo && draft.ingredients.length > 0 && draft.steps.length === 0) {
+    draft.steps = [GENERIC_FALLBACK_STEP];
+    draft.warning = GENERIC_STEPS_WARNING;
     return draft;
   }
 

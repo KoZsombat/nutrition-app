@@ -16,6 +16,7 @@ import type {
   Recipe,
   RecipeDraft,
   RecipeInput,
+  RecipeView,
 } from "./types";
 
 export class ApiError extends Error {
@@ -119,6 +120,11 @@ export const updateRecipe = (
 ) => request<Recipe>(`/recipe/${userId}/${recipeId}`, "PUT", data);
 export const deleteRecipe = (userId: string, recipeId: number) =>
   request<null>(`/recipe/${userId}/${recipeId}`, "DELETE");
+
+// Discovery endpoints for signed-in browsing; never include a user id path
+export const listPublicRecipes = () => request<RecipeView[]>("/recipes/public");
+export const getRecipeView = (recipeId: number) =>
+  request<RecipeView>(`/recipes/${recipeId}`);
 
 // Turns a recipe page or cooking video into an unsaved, editable draft
 export const importRecipe = (userId: string, url: string) =>

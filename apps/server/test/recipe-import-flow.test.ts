@@ -21,6 +21,9 @@ const VIDEO_CAUSE =
   " Automatic video extraction couldn't read that post; it may be private or need cookies.";
 const PLATFORM_MESSAGE = "Couldn't read that video. It may be private or need cookies.";
 const COOKIES = "/run/secrets/ytdlp-cookies.txt";
+const GENERIC_STEP = "Prepare this recipe using the listed ingredients and your preferred cooking method.";
+const INFERRED_WARNING = "Some steps were inferred from the available details. Review them before saving.";
+const GENERIC_WARNING = "Steps were guessed as a fallback. Review them before saving.";
 
 const aiConfig: AiConfig = {
   baseUrl: "https://llm.example/v1",
@@ -35,6 +38,10 @@ const privateLookup: PublicLookup = async () => [{ address: "10.0.0.8", family: 
 // Real pinned fetch; only the dialled address is redirected to the local fixture server.
 const dialLocal: PageRequest = (url, _addresses, signal) =>
   pinnedRequest(url, [{ address: "127.0.0.1", family: 4 }], signal);
+
+function ingredientsOnly(ingredients: string[]): RecipeExtraction {
+  return { ...emptyExtraction, ingredients };
+}
 
 const emptyExtraction: RecipeExtraction = {
   title: null,
@@ -292,12 +299,13 @@ test("link with no recipe and empty AI result keeps the empty-recipe warning wit
   }
 });
 
-test("partial link with empty AI result keeps the partial warning without a cause line", async () => {
+test("partial link with empty AI result keeps the partial warning, leaves steps empty and never adds the generic step", async () => {
   const site = await startSite(
     jsonLdPage({ "@type": "Recipe", name: "Tomato Soup", recipeIngredient: ["2 tomatoes"] }),
   );
   try {
     const media = mediaSpies();
+    const inferred = spy(async (_input: RecipeAiInput, _config: AiConfig): Promise<string[]> => []);
     const draft = await importRecipeFromUrl(linkUrl(site.port), {
       lookup: publicLookup,
       request: dialLocal,
@@ -306,10 +314,15 @@ test("partial link with empty AI result keeps the partial warning without a caus
       transcribe: async () => "unused",
       loadVideoInfo: media.loadVideoInfo.fn,
       downloadAudio: media.downloadAudio.fn,
+      inferSteps: inferred.fn,
     });
 
     assert.deepEqual(draft.ingredients, ["2 tomatoes"]);
+    assert.deepEqual(draft.steps, []);
+    assert.equal(inferred.calls.length, 1);
     assert.equal(draft.warning, BASE_WARNING_PARTIAL);
+    assert.equal(media.loadVideoInfo.calls.length, 0);
+    assert.equal(media.downloadAudio.calls.length, 0);
   } finally {
     await site.close();
   }
@@ -339,7 +352,7 @@ test("AI failure on a link adds the generic cause line and does not throw", asyn
   }
 });
 
-test("missing AI config degrades to the deterministic draft with zero AI or media calls", async () => {
+test("missing AI config degrades links to the deterministic draft with zero AI or media calls", async () => {
   const partialSite = await startSite(
     jsonLdPage({ "@type": "Recipe", name: "Tomato Soup", recipeIngredient: ["2 tomatoes"] }),
   );
@@ -349,27 +362,29 @@ test("missing AI config degrades to the deterministic draft with zero AI or medi
       [partialSite, BASE_WARNING_PARTIAL],
       [emptySite, BASE_WARNING_EMPTY],
     ] as const) {
-      for (const make of [linkUrl, videoUrl]) {
-        const extract = spy(async (): Promise<RecipeExtraction> => emptyExtraction);
-        const transcribe = spy(async () => "unused");
-        const media = mediaSpies();
+      const extract = spy(async (): Promise<RecipeExtraction> => emptyExtraction);
+      const transcribe = spy(async () => "unused");
+      const media = mediaSpies();
+      const inferred = spy(async (): Promise<string[]> => ["Unused step."]);
 
-        const draft = await importRecipeFromUrl(make(site.port), {
-          lookup: publicLookup,
-          request: dialLocal,
-          aiConfig: null,
-          extractRecipe: extract.fn,
-          transcribe: transcribe.fn,
-          loadVideoInfo: media.loadVideoInfo.fn,
-          downloadAudio: media.downloadAudio.fn,
-        });
+      const draft = await importRecipeFromUrl(linkUrl(site.port), {
+        lookup: publicLookup,
+        request: dialLocal,
+        aiConfig: null,
+        extractRecipe: extract.fn,
+        transcribe: transcribe.fn,
+        loadVideoInfo: media.loadVideoInfo.fn,
+        downloadAudio: media.downloadAudio.fn,
+        inferSteps: inferred.fn,
+      });
 
-        assert.equal(draft.warning, expected + NOT_CONFIGURED);
-        assert.equal(extract.calls.length, 0);
-        assert.equal(transcribe.calls.length, 0);
-        assert.equal(media.loadVideoInfo.calls.length, 0);
-        assert.equal(media.downloadAudio.calls.length, 0);
-      }
+      assert.equal(draft.warning, expected + NOT_CONFIGURED);
+      assert.ok(!draft.steps.includes(GENERIC_STEP));
+      assert.equal(extract.calls.length, 0);
+      assert.equal(transcribe.calls.length, 0);
+      assert.equal(inferred.calls.length, 0);
+      assert.equal(media.loadVideoInfo.calls.length, 0);
+      assert.equal(media.downloadAudio.calls.length, 0);
     }
   } finally {
     await partialSite.close();
@@ -605,4 +620,316 @@ test("private address is rejected with 400 before any AI or media call", async (
   assert.equal(transcribe.calls.length, 0);
   assert.equal(media.loadVideoInfo.calls.length, 0);
   assert.equal(media.downloadAudio.calls.length, 0);
+});
+
+test("complete link draft never calls step inference or AI extraction", async () => {
+  const site = await startSite(jsonLdPage(recipeLd()));
+  try {
+    const extract = spy(async (): Promise<RecipeExtraction> => emptyExtraction);
+    const inferred = spy(async (): Promise<string[]> => ["Unused step."]);
+    const draft = await importRecipeFromUrl(linkUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: extract.fn,
+      transcribe: async () => "unused",
+      loadVideoInfo: mediaSpies().loadVideoInfo.fn,
+      downloadAudio: mediaSpies().downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(draft.warning, null);
+    assert.equal(extract.calls.length, 0);
+    assert.equal(inferred.calls.length, 0);
+  } finally {
+    await site.close();
+  }
+});
+
+test("link with ingredients and no steps invokes AI inference once and warns that steps were inferred", async () => {
+  const site = await startSite(
+    jsonLdPage({ "@type": "Recipe", name: "Tomato Soup", recipeIngredient: ["2 tomatoes"] }),
+  );
+  try {
+    const media = mediaSpies();
+    const inferred = spy(
+      async (_input: RecipeAiInput, _config: AiConfig): Promise<string[]> => [
+        "Simmer the tomatoes.",
+        "Blend until smooth.",
+      ],
+    );
+    const draft = await importRecipeFromUrl(linkUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: async () => emptyExtraction,
+      transcribe: async () => "unused",
+      loadVideoInfo: media.loadVideoInfo.fn,
+      downloadAudio: media.downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(inferred.calls.length, 1);
+    const [input, config] = inferred.calls[0] ?? [];
+    assert.deepEqual(input?.ingredients, ["2 tomatoes"]);
+    assert.equal(config, aiConfig);
+    assert.deepEqual(draft.ingredients, ["2 tomatoes"]);
+    assert.deepEqual(draft.steps, ["Simmer the tomatoes.", "Blend until smooth."]);
+    assert.equal(draft.warning, INFERRED_WARNING);
+    assert.equal(media.loadVideoInfo.calls.length, 0);
+    assert.equal(media.downloadAudio.calls.length, 0);
+  } finally {
+    await site.close();
+  }
+});
+
+test("AI-inferred steps on a video with ingredients beat the generic fallback and set the inferred warning", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const inferred = spy(async (): Promise<string[]> => ["Whisk the eggs.", "Cook in a pan."]);
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: async () => ingredientsOnly(["2 eggs"]),
+      transcribe: async () => "unused",
+      loadVideoInfo: mediaSpies().loadVideoInfo.fn,
+      downloadAudio: mediaSpies().downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(inferred.calls.length, 1);
+    assert.deepEqual(draft.ingredients, ["2 eggs"]);
+    assert.deepEqual(draft.steps, ["Whisk the eggs.", "Cook in a pan."]);
+    assert.equal(draft.warning, INFERRED_WARNING);
+  } finally {
+    await site.close();
+  }
+});
+
+test("empty AI inference on a video with ingredients adds exactly one generic step and the guessed warning", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const inferred = spy(async (): Promise<string[]> => []);
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: async () => ingredientsOnly(["2 eggs"]),
+      transcribe: async () => "unused",
+      loadVideoInfo: mediaSpies().loadVideoInfo.fn,
+      downloadAudio: mediaSpies().downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(inferred.calls.length, 1);
+    assert.deepEqual(draft.ingredients, ["2 eggs"]);
+    assert.deepEqual(draft.steps, [GENERIC_STEP]);
+    assert.equal(draft.warning, GENERIC_WARNING);
+  } finally {
+    await site.close();
+  }
+});
+
+test("failed AI inference on a video with ingredients gets the generic fallback without throwing", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const inferred = spy(async (): Promise<string[]> => {
+      throw new RecipeAiError("The AI service returned an error.", 502);
+    });
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: async () => ingredientsOnly(["2 eggs"]),
+      transcribe: async () => "unused",
+      loadVideoInfo: mediaSpies().loadVideoInfo.fn,
+      downloadAudio: mediaSpies().downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(inferred.calls.length, 1);
+    assert.deepEqual(draft.steps, [GENERIC_STEP]);
+    assert.equal(draft.warning, GENERIC_WARNING);
+  } finally {
+    await site.close();
+  }
+});
+
+test("video with ingredients and AI unconfigured reads metadata, skips audio and gets the generic fallback", async () => {
+  const site = await startSite(
+    jsonLdPage({ "@type": "Recipe", name: "Tomato Soup", recipeIngredient: ["2 tomatoes"] }),
+  );
+  try {
+    const extract = spy(async (): Promise<RecipeExtraction> => emptyExtraction);
+    const transcribe = spy(async () => "unused");
+    const inferred = spy(async (): Promise<string[]> => ["Unused step."]);
+    const media = mediaSpies();
+
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig: null,
+      cookiesFile: COOKIES,
+      extractRecipe: extract.fn,
+      transcribe: transcribe.fn,
+      loadVideoInfo: media.loadVideoInfo.fn,
+      downloadAudio: media.downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(media.loadVideoInfo.calls.length, 1);
+    const [, loadOptions] = media.loadVideoInfo.calls[0] ?? [];
+    assert.equal((loadOptions as MediaOptions | undefined)?.cookiesFile, COOKIES);
+    assert.equal(media.downloadAudio.calls.length, 0);
+    assert.equal(transcribe.calls.length, 0);
+    assert.equal(extract.calls.length, 0);
+    assert.equal(inferred.calls.length, 0);
+    assert.deepEqual(draft.ingredients, ["2 tomatoes"]);
+    assert.deepEqual(draft.steps, [GENERIC_STEP]);
+    assert.equal(draft.warning, GENERIC_WARNING);
+  } finally {
+    await site.close();
+  }
+});
+
+test("video metadata description sections fill steps deterministically with AI unconfigured", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const media = mediaSpies({
+      loadVideoInfo: async () => ({
+        title: "Pancakes",
+        description:
+          "Ingredients:\n- 2 eggs\n- 1 cup milk\n\nSteps:\n1. Whisk the eggs\n2. Cook the pancakes",
+        subtitleText: null,
+        thumbnail: null,
+        durationSeconds: 120,
+      }),
+    });
+    const extract = spy(async (): Promise<RecipeExtraction> => emptyExtraction);
+    const inferred = spy(async (): Promise<string[]> => ["Unused step."]);
+
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig: null,
+      extractRecipe: extract.fn,
+      transcribe: async () => "unused",
+      loadVideoInfo: media.loadVideoInfo.fn,
+      downloadAudio: media.downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(media.loadVideoInfo.calls.length, 1);
+    assert.deepEqual(draft.ingredients, ["2 eggs", "1 cup milk"]);
+    assert.deepEqual(draft.steps, ["Whisk the eggs", "Cook the pancakes"]);
+    assert.equal(draft.warning, null);
+    assert.equal(extract.calls.length, 0);
+    assert.equal(inferred.calls.length, 0);
+    assert.equal(media.downloadAudio.calls.length, 0);
+  } finally {
+    await site.close();
+  }
+});
+
+test("video subtitle sections fill missing steps before AI extraction or inference runs", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const media = mediaSpies({
+      loadVideoInfo: async () => ({
+        title: "Pancakes",
+        description: "Ingredients:\n- 2 eggs",
+        subtitleText: "Steps:\n1. Whisk the eggs\n2. Cook the pancakes",
+        thumbnail: null,
+        durationSeconds: 120,
+      }),
+    });
+    const extract = spy(async (): Promise<RecipeExtraction> => emptyExtraction);
+    const inferred = spy(async (): Promise<string[]> => ["Unused step."]);
+    const transcribe = spy(async () => "unused");
+
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: extract.fn,
+      transcribe: transcribe.fn,
+      loadVideoInfo: media.loadVideoInfo.fn,
+      downloadAudio: media.downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.deepEqual(draft.ingredients, ["2 eggs"]);
+    assert.deepEqual(draft.steps, ["Whisk the eggs", "Cook the pancakes"]);
+    assert.equal(draft.warning, null);
+    assert.equal(extract.calls.length, 0);
+    assert.equal(inferred.calls.length, 0);
+    assert.equal(transcribe.calls.length, 0);
+    assert.equal(media.downloadAudio.calls.length, 0);
+  } finally {
+    await site.close();
+  }
+});
+
+test("video with no ingredients and no steps gets no guess and no inference even with AI configured", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const media = mediaSpies();
+    const inferred = spy(async (): Promise<string[]> => ["Unused step."]);
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: async () => emptyExtraction,
+      transcribe: async () => "unused",
+      loadVideoInfo: media.loadVideoInfo.fn,
+      downloadAudio: media.downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.deepEqual(draft.ingredients, []);
+    assert.deepEqual(draft.steps, []);
+    assert.equal(inferred.calls.length, 0);
+    assert.equal(draft.warning, BASE_WARNING_EMPTY + VIDEO_CAUSE);
+  } finally {
+    await site.close();
+  }
+});
+
+test("transcript without steps still reaches AI inference after the transcription attempt", async () => {
+  const site = await startSite(bareVideoPage);
+  try {
+    const audio: AudioInput = {
+      bytes: new Uint8Array([1, 2, 3]),
+      filename: "audio.mp3",
+      mimeType: "audio/mpeg",
+    };
+    const extractions: RecipeExtraction[] = [ingredientsOnly(["2 eggs"]), emptyExtraction];
+    const extract = spy(async (_input: RecipeAiInput, _config: AiConfig) => {
+      const next = extractions.shift();
+      if (!next) throw new Error("unexpected extra extraction");
+      return next;
+    });
+    const transcribe = spy(async () => "Beat two eggs well.");
+    const inferred = spy(async (): Promise<string[]> => ["Whisk the eggs."]);
+
+    const draft = await importRecipeFromUrl(videoUrl(site.port), {
+      lookup: publicLookup,
+      request: dialLocal,
+      aiConfig,
+      extractRecipe: extract.fn,
+      transcribe: transcribe.fn,
+      loadVideoInfo: mediaSpies().loadVideoInfo.fn,
+      downloadAudio: mediaSpies({ downloadAudio: async () => audio }).downloadAudio.fn,
+      inferSteps: inferred.fn,
+    });
+
+    assert.equal(transcribe.calls.length, 1);
+    assert.equal(extract.calls.length, 2);
+    assert.equal(inferred.calls.length, 1);
+    assert.deepEqual(draft.steps, ["Whisk the eggs."]);
+    assert.equal(draft.warning, INFERRED_WARNING);
+  } finally {
+    await site.close();
+  }
 });

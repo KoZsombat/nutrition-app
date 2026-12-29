@@ -1,0 +1,22 @@
+- generic [active] [ref=e1]:
+  - generic:
+    - generic [ref=e2]:
+      - generic [ref=e3]:
+        - heading "Public Pasta" [level=1] [ref=e4]
+        - button "Close" [ref=e6] [cursor=pointer]:
+          - img [ref=e7]
+      - generic [ref=e11]:
+        - generic [ref=e12]:
+          - generic [ref=e13]: Public
+          - generic [ref=e14]: 4 servings
+        - paragraph [ref=e15]: Weeknight pasta reviewed
+        - generic [ref=e16]:
+          - paragraph [ref=e17]: Ingredients
+          - list [ref=e18]:
+            - listitem [ref=e19]:
+              - generic [ref=e21]: 200 g pasta
+        - generic [ref=e22]:
+          - paragraph [ref=e23]: Method
+          - list [ref=e24]:
+            - listitem [ref=e25]: Boil pasta until al dente.
+    - status

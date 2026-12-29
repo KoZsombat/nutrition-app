@@ -90,6 +90,7 @@ export type RecipeSourceType = "manual" | "link" | "video";
 export type Recipe = {
   id: number;
   userId: string;
+  isPublic: boolean;
   title: string;
   description: string;
   image: string | null;
@@ -111,12 +112,15 @@ export type RecipeInput = {
   steps?: string[];
   sourceUrl?: string | null;
   sourceType?: RecipeSourceType;
+  isPublic?: boolean;
 };
+
+export type RecipeView = Omit<Recipe, "userId"> & { isOwner: boolean };
 
 // Unsaved result of importing a link or video
 export type RecipeDraft = Omit<
   Recipe,
-  "id" | "userId" | "createdAt" | "updatedAt"
+  "id" | "userId" | "isPublic" | "createdAt" | "updatedAt"
 > & {
   warning: string | null;
 };

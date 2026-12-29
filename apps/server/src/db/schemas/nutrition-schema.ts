@@ -80,6 +80,7 @@ export const recipe = pgTable(
     steps: jsonb("steps").$type<string[]>().default([]).notNull(),
     sourceUrl: text("source_url"),
     sourceType: text("source_type").default("manual").notNull(),
+    isPublic: boolean("is_public").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
