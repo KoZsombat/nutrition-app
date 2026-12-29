@@ -12,8 +12,8 @@
 
  Test Files  10 passed (10)
       Tests  49 passed (49)
-   Start at  19:44:55
-   Duration  212ms (tests 46%, import 30%, transform 17%, worker 7%)
+   Start at  19:55:51
+   Duration  259ms (tests 42%, import 30%, transform 20%, worker 7%)
 
 
 > client@0.0.0 build
@@ -38,7 +38,7 @@ dist/assets/index-CWAQAlJo.js                    571.68 kB │ gzip: 178.20 kB
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 1.19s
+✓ built in 1.31s
 
 PWA v2.0.0
 mode      generateSW
