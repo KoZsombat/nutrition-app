@@ -9,21 +9,37 @@ export type AiConfig = {
   apiKey: string;
   model: string;
   transcribeModel: string;
+  transcribeBaseUrl?: string;
+  transcribeApiKey?: string;
 };
 
 export function resolveAiConfig(
-  env: Pick<Env, "LLM_BASE_URL" | "LLM_API_KEY" | "LLM_MODEL" | "LLM_TRANSCRIBE_MODEL">,
+  env: Pick<
+    Env,
+    | "LLM_BASE_URL"
+    | "LLM_API_KEY"
+    | "LLM_MODEL"
+    | "LLM_TRANSCRIBE_MODEL"
+    | "LLM_TRANSCRIBE_BASE_URL"
+    | "LLM_TRANSCRIBE_API_KEY"
+  >,
 ): AiConfig | null {
   const apiKey = env.LLM_API_KEY?.trim();
   const model = env.LLM_MODEL?.trim();
   if (!apiKey || !model) return null;
 
-  return {
+  const transcribeBaseUrl = env.LLM_TRANSCRIBE_BASE_URL?.trim();
+  const transcribeApiKey = env.LLM_TRANSCRIBE_API_KEY?.trim();
+
+  const config: AiConfig = {
     baseUrl: env.LLM_BASE_URL?.trim() || "https://api.openai.com/v1",
     apiKey,
     model,
     transcribeModel: env.LLM_TRANSCRIBE_MODEL?.trim() || "whisper-1",
   };
+  if (transcribeBaseUrl) config.transcribeBaseUrl = transcribeBaseUrl;
+  if (transcribeApiKey) config.transcribeApiKey = transcribeApiKey;
+  return config;
 }
 
 export type RecipeAiInput = {
@@ -91,7 +107,8 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
 }
 
 async function postToAi(
-  config: AiConfig,
+  baseUrl: string,
+  apiKey: string,
   path: string,
   body: BodyInit,
   headers: Record<string, string>,
@@ -101,14 +118,14 @@ async function postToAi(
   const timeoutMs = deps?.timeoutMs ?? AI_TIMEOUT_MS;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = `${config.baseUrl.replace(/\/+$/, "")}${path}`;
+  const url = `${baseUrl.replace(/\/+$/, "")}${path}`;
 
   try {
     let response: Response;
     try {
       response = await fetchFn(url, {
         method: "POST",
-        headers: { authorization: `Bearer ${config.apiKey}`, ...headers },
+        headers: { authorization: `Bearer ${apiKey}`, ...headers },
         body,
         signal: controller.signal,
       });
@@ -262,7 +279,8 @@ export async function extractRecipeWithAi(
   };
 
   const raw = await postToAi(
-    config,
+    config.baseUrl,
+    config.apiKey,
     "/chat/completions",
     JSON.stringify(body),
     { "content-type": "application/json" },
@@ -289,7 +307,14 @@ export async function transcribeAudio(
   form.append("model", config.transcribeModel);
   form.append("response_format", "json");
 
-  const raw = await postToAi(config, "/audio/transcriptions", form, {}, deps);
+  const raw = await postToAi(
+    config.transcribeBaseUrl ?? config.baseUrl,
+    config.transcribeApiKey ?? config.apiKey,
+    "/audio/transcriptions",
+    form,
+    {},
+    deps,
+  );
 
   let payload: unknown;
   try {

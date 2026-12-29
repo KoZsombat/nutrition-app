@@ -41,6 +41,8 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).default("whisper-1"),
   ),
+  LLM_TRANSCRIBE_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  LLM_TRANSCRIBE_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   YTDLP_COOKIES_FILE: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 

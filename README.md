@@ -45,6 +45,8 @@ Video recipe imports also need `yt-dlp` and `ffmpeg` on your PATH. On macOS inst
 
 Recipe import parses JSON-LD and page markup first. When ingredients or steps are still missing, it sends the page text to an OpenAI-compatible chat model configured with `LLM_BASE_URL` (default `https://api.openai.com/v1`), `LLM_API_KEY` and `LLM_MODEL`; leave `LLM_API_KEY`/`LLM_MODEL` blank and imports still return a partial draft with a warning that automatic extraction is unavailable. For known video hosts it also reads yt-dlp metadata and subtitles, and if the recipe is still incomplete it transcribes up to 10 minutes / 25 MB of audio through the configured transcription endpoint (`LLM_TRANSCRIBE_MODEL`, default `whisper-1`).
 
+Chat and transcription can use separate OpenAI-compatible providers. For example, set `LLM_BASE_URL=https://api.commandcode.ai/provider/v1` with a model that supports `/chat/completions` for chat extraction, and set `LLM_TRANSCRIBE_BASE_URL`/`LLM_TRANSCRIBE_API_KEY` to a provider that offers `/audio/transcriptions` (such as OpenAI or Groq; Command Code's Provider API has no transcription endpoint). Leave the transcription overrides blank to fall back to `LLM_BASE_URL`/`LLM_API_KEY`.
+
 Start Postgres and Mailpit, then create the tables:
 
 ```bash
