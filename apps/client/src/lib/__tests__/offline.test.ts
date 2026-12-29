@@ -339,3 +339,14 @@ describe("offline outbox", () => {
     });
   });
 });
+
+describe("recipe visibility cache keys", () => {
+  it("keys public list and per-recipe views per user and recipe", () => {
+    expect(CACHE_KEYS.publicRecipes("u1")).toBe(CACHE_KEYS.publicRecipes("u1"));
+    expect(CACHE_KEYS.publicRecipes("u1")).not.toBe(CACHE_KEYS.publicRecipes("u2"));
+    expect(CACHE_KEYS.recipeView("u1", 5)).toBe(CACHE_KEYS.recipeView("u1", 5));
+    expect(CACHE_KEYS.recipeView("u1", 5)).not.toBe(CACHE_KEYS.recipeView("u1", 6));
+    expect(CACHE_KEYS.recipeView("u1", 5)).not.toBe(CACHE_KEYS.recipeView("u2", 5));
+    expect(CACHE_KEYS.recipeView("u1", 5)).not.toBe(CACHE_KEYS.recipe("u1", 5));
+  });
+});

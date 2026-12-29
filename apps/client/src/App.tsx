@@ -14,6 +14,7 @@ import MealPage from "./pages/MealPage";
 import OneTimeMealPage from "./pages/OneTimeMealPage";
 import RecipePage from "./pages/RecipePage";
 import RecipesPage from "./pages/RecipesPage";
+import RecipeViewPage from "./pages/RecipeViewPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SettingsPage from "./pages/SettingsPage";
 import SignInPage from "./pages/SignInPage";
@@ -51,7 +52,8 @@ export default function App() {
             <Route path="/manage/meal" element={<MealPage />} />
             <Route path="/manage/meal/:id" element={<MealPage />} />
             <Route path="/recipes/new" element={<RecipePage />} />
-            <Route path="/recipes/:id" element={<RecipePage />} />
+            <Route path="/recipes/:id/edit" element={<RecipePage />} />
+            <Route path="/recipes/:id" element={<RecipeViewPage />} />
             <Route path="/append" element={<AppendPage />} />
             <Route path="/append/onetime" element={<OneTimeMealPage />} />
           </Route>

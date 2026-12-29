@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   LuCamera,
   LuImage,
@@ -24,7 +24,8 @@ import * as api from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { emptyRecipeForm, parseRecipeForm, type RecipeForm } from "../lib/forms";
 import { fileToImageDataUrl } from "../lib/image";
-import { CACHE_KEYS, cacheRemove, isOnline } from "../lib/offline";
+import { CACHE_KEYS, clearRecipeCaches, isOnline } from "../lib/offline";
+import { recipeViewPath } from "../lib/recipeRoutes";
 import type { Recipe } from "../lib/types";
 
 const toForm = (recipe: Recipe): RecipeForm => ({
@@ -43,17 +44,33 @@ const isImageSource = (value: string | null) =>
 
 export default function RecipePage() {
   const userId = useUserId();
-  const recipeId = Number(useParams().id) || null;
-  const isNew = recipeId === null;
+  const { id } = useParams();
+  const isNew = id === undefined;
+  const parsedId = isNew ? null : Number(id);
+  const recipeId = parsedId !== null && Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
   const title = isNew ? "New recipe" : "Edit recipe";
+  const [deniedId, setDeniedId] = useState<number | null>(null);
 
   const { data, error, loading, reload } = useCachedQuery(
     userId,
     recipeId ? CACHE_KEYS.recipe(userId, recipeId) : null,
-    () => api.getRecipe(userId, recipeId!),
+    async () => {
+      try {
+        return await api.getRecipe(userId, recipeId!);
+      } catch (error) {
+        if (error instanceof api.ApiError && (error.status === 403 || error.status === 404)) {
+          setDeniedId(recipeId);
+        }
+        throw error;
+      }
+    },
   );
 
   if (isNew) return <RecipeEditor userId={userId} recipe={null} title={title} />;
+  if (recipeId === null) return <Navigate to="/recipes" replace />;
+  if (data === undefined && deniedId === recipeId && !loading) {
+    return <Navigate to={recipeViewPath(recipeId)} replace />;
+  }
 
   if (data === undefined) {
     if (loading && !error) {
@@ -216,11 +233,12 @@ function RecipeEditor({
 
     setSaving(true);
     try {
-      if (recipe) await api.updateRecipe(userId, recipe.id, parsed);
-      else await api.createRecipe(userId, parsed);
-      await cacheRemove(CACHE_KEYS.recipes(userId));
-      if (recipe) await cacheRemove(CACHE_KEYS.recipe(userId, recipe.id));
-      navigate("/recipes");
+      const payload = { ...parsed, isPublic: recipe ? recipe.isPublic : false };
+      const saved = recipe
+        ? await api.updateRecipe(userId, recipe.id, payload)
+        : await api.createRecipe(userId, payload);
+      await clearRecipeCaches(userId, saved.id);
+      navigate(recipeViewPath(saved.id));
     } catch (error) {
       setFormError(errorText(error));
       setSaving(false);
@@ -238,8 +256,7 @@ function RecipeEditor({
     setFormError(null);
     try {
       await api.deleteRecipe(userId, recipe.id);
-      await cacheRemove(CACHE_KEYS.recipes(userId));
-      await cacheRemove(CACHE_KEYS.recipe(userId, recipe.id));
+      await clearRecipeCaches(userId, recipe.id);
       setDeleteOpen(false);
       navigate("/recipes");
     } catch (error) {
