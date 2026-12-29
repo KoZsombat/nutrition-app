@@ -17,6 +17,7 @@ import { mealRouter } from "./routes/meal.js";
 import { mobileAuthRouter } from "./routes/mobile-auth.js";
 import { offRouter } from "./routes/off.js";
 import { recipeRouter } from "./routes/recipe.js";
+import { recipeDiscoveryRouter } from "./routes/recipe-discovery.js";
 import { userRouter } from "./routes/user.js";
 
 export type RouterName =
@@ -28,6 +29,7 @@ export type RouterName =
   | "intake"
   | "load"
   | "recipe"
+  | "recipes"
   | "off";
 
 export type AppOptions = {
@@ -133,6 +135,7 @@ export function createApp(options: AppOptions = {}): Express {
     largeJson,
     router("recipe", recipeRouter),
   );
+  app.use("/api/recipes", requireAuth, router("recipes", recipeDiscoveryRouter));
   app.use("/api/off", requireAuth, router("off", offRouter));
 
   app.use((_req, res) => {
