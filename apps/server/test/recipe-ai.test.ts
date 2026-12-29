@@ -1,4 +1,5 @@
 import "./setup-env.js";
+import * as recipeAi from "../src/lib/recipe-ai.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -279,6 +280,114 @@ test("transcribeAudio maps a timed-out request to 504", async () => {
       config,
       { fetch: hangingFetch(), timeoutMs: 1 },
     ),
+    504,
+  );
+});
+
+const inferInput: RecipeAiInput = {
+  ...input,
+  ingredients: ["2 tomatoes", "1 onion"],
+  steps: [],
+  text: "Tomatoes and onion, blended.",
+};
+
+test("inferRecipeSteps posts model, temperature 0 and the source data to chat/completions", async () => {
+  const { fetchFn, calls } = recordingFetch(chatResponse(JSON.stringify({ steps: ["Blend."] })));
+  await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.equal(calls.length, 1);
+  const [call] = calls;
+  assert.ok(call);
+  assert.equal(call.url, "https://llm.example/v1/chat/completions");
+  assert.equal(call.init.method, "POST");
+  assert.equal(new Headers(call.init.headers).get("authorization"), "Bearer test-key");
+  const body = JSON.parse(String(call.init.body));
+  assert.equal(body.model, "chat-model");
+  assert.equal(body.temperature, 0);
+  assert.ok(Array.isArray(body.messages) && body.messages.length > 0);
+  assert.match(JSON.stringify(body.messages), /Tomato soup/);
+  assert.match(JSON.stringify(body.messages), /2 tomatoes/);
+});
+
+test("inferRecipeSteps returns the steps array from a steps JSON object", async () => {
+  const { fetchFn } = recordingFetch(
+    chatResponse(JSON.stringify({ steps: ["Chop the onion.", "Simmer 20 minutes."] })),
+  );
+  const steps = await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.deepEqual(steps, ["Chop the onion.", "Simmer 20 minutes."]);
+});
+
+test("inferRecipeSteps trims, drops blank steps and dedupes", async () => {
+  const { fetchFn } = recordingFetch(
+    chatResponse(JSON.stringify({ steps: ["  Chop.  ", "", "   ", "Chop.", "Simmer."] })),
+  );
+  const steps = await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.deepEqual(steps, ["Chop.", "Simmer."]);
+});
+
+test("inferRecipeSteps caps the list at 60 steps", async () => {
+  const many = Array.from({ length: 61 }, (_, i) => `Step ${i + 1}`);
+  const { fetchFn } = recordingFetch(chatResponse(JSON.stringify({ steps: many })));
+  const steps = await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.equal(steps.length, 60);
+  assert.equal(steps[59], "Step 60");
+});
+
+test("inferRecipeSteps truncates each step to 2000 characters", async () => {
+  const { fetchFn } = recordingFetch(
+    chatResponse(JSON.stringify({ steps: ["S".repeat(2500)] })),
+  );
+  const steps = await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0]?.length, 2000);
+});
+
+test("inferRecipeSteps accepts a markdown-fenced JSON response", async () => {
+  const fenced = "```json\n" + JSON.stringify({ steps: ["Fry it."] }) + "\n```";
+  const { fetchFn } = recordingFetch(chatResponse(fenced));
+  const steps = await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.deepEqual(steps, ["Fry it."]);
+});
+
+test("inferRecipeSteps returns an empty list for an empty steps array", async () => {
+  const { fetchFn } = recordingFetch(chatResponse(JSON.stringify({ steps: [] })));
+  const steps = await recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn });
+  assert.deepEqual(steps, []);
+});
+
+test("inferRecipeSteps rejects non-JSON chat content with 422", async () => {
+  const { fetchFn } = recordingFetch(chatResponse("I cannot infer steps."));
+  await assertAiError(recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn }), 422);
+});
+
+test("inferRecipeSteps rejects a non-JSON envelope with 422", async () => {
+  const { fetchFn } = recordingFetch(() => new Response("<html>oops</html>", { status: 200 }));
+  await assertAiError(recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn }), 422);
+});
+
+test("inferRecipeSteps rejects a response without a steps array with 422", async () => {
+  for (const content of [JSON.stringify({ ingredients: ["1 egg"] }), JSON.stringify({ steps: "Chop" })]) {
+    const { fetchFn } = recordingFetch(chatResponse(content));
+    await assertAiError(recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn }), 422);
+  }
+});
+
+test("inferRecipeSteps maps non-2xx provider responses to 502", async () => {
+  for (const status of [429, 500]) {
+    const { fetchFn } = recordingFetch(chatResponse("{}", status));
+    await assertAiError(recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn }), 502);
+  }
+});
+
+test("inferRecipeSteps maps network failures to 502", async () => {
+  const fetchFn = (async () => {
+    throw new TypeError("fetch failed");
+  }) as unknown as typeof fetch;
+  await assertAiError(recipeAi.inferRecipeSteps(inferInput, config, { fetch: fetchFn }), 502);
+});
+
+test("inferRecipeSteps maps a timed-out request to 504", async () => {
+  await assertAiError(
+    recipeAi.inferRecipeSteps(inferInput, config, { fetch: hangingFetch(), timeoutMs: 1 }),
     504,
   );
 });
