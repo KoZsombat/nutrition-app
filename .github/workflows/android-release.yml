@@ -1,0 +1,106 @@
+name: Android APK Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/client/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" \
+            || sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Resolve release version
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          BASE_VERSION=$(sed -nE 's/^[[:space:]]*def baseVersionName = "([^"]+)".*/\1/p' apps/client/android/app/build.gradle | head -n 1)
+          if [ -z "$BASE_VERSION" ]; then
+            echo "Could not read baseVersionName from apps/client/android/app/build.gradle" >&2
+            exit 1
+          fi
+          VERSION="${BASE_VERSION}.${RUN_NUMBER}"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 10000 + PATCH))
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$VERSION (versionCode $VERSION_CODE) from base $BASE_VERSION"
+
+      - name: Install client dependencies
+        working-directory: apps/client
+        run: npm ci
+
+      - name: Lint and test client
+        working-directory: apps/client
+        run: npm run lint && npm test
+
+      - name: Build debug APK
+        working-directory: apps/client
+        env:
+          VITE_API_URL: https://nutrition.zsombor.dev
+          ORG_GRADLE_PROJECT_appVersionName: ${{ steps.version.outputs.name }}
+          ORG_GRADLE_PROJECT_appVersionCode: ${{ steps.version.outputs.code }}
+        run: npm run android:apk
+
+      - name: Prepare release asset
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: cp apps/client/android/app/build/outputs/apk/debug/app-debug.apk "v${VERSION}.apk"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          ASSET="v${VERSION}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --generate-notes
+          fi

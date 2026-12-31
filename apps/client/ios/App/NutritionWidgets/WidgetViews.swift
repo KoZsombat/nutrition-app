@@ -15,8 +15,54 @@ private func ratio(_ value: Double, _ goal: Double) -> CGFloat {
 
 // MARK: - Shared scene + widgets
 
+private func leafPaths(
+    _ scene: GraphicsContext,
+    x: CGFloat,
+    y: CGFloat,
+    rotation: Double,
+    scale: CGFloat,
+    fill: Color,
+    vein: Color,
+    veinOpacity: Double,
+    strokeWidth: CGFloat
+) {
+    var leaf = scene
+    leaf.translateBy(x: x, y: y)
+    leaf.rotate(by: .degrees(rotation))
+    leaf.scaleBy(x: scale, y: scale)
+
+    var body = Path()
+    body.move(to: .zero)
+    body.addCurve(
+        to: CGPoint(x: 158, y: -30),
+        control1: CGPoint(x: 42, y: -55),
+        control2: CGPoint(x: 108, y: -64)
+    )
+    body.addCurve(
+        to: .zero,
+        control1: CGPoint(x: 118, y: 30),
+        control2: CGPoint(x: 58, y: 44)
+    )
+    body.closeSubpath()
+    leaf.fill(body, with: .color(fill))
+
+    var veinPath = Path()
+    veinPath.move(to: CGPoint(x: 8, y: -2))
+    veinPath.addCurve(
+        to: CGPoint(x: 150, y: -30),
+        control1: CGPoint(x: 50, y: -16),
+        control2: CGPoint(x: 98, y: -25)
+    )
+    leaf.stroke(
+        veinPath,
+        with: .color(vein.opacity(veinOpacity)),
+        style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
+    )
+}
+
 struct SceneView: View {
     let palette: WidgetPalette
+    let wide: Bool
 
     var body: some View {
         Canvas { context, size in
@@ -24,46 +70,216 @@ struct SceneView: View {
             let h = size.height
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(palette.ground))
 
-            let sun = min(w, h) * 0.15
-            let sunCentre = CGPoint(x: w * 0.86, y: h * 0.24)
-            context.fill(
-                Path(ellipseIn: CGRect(x: sunCentre.x - sun, y: sunCentre.y - sun, width: sun * 2, height: sun * 2)),
-                with: .color(palette.sceneSun)
+            let sceneScale = max(w / 600, h / 272)
+            let k = sceneScale * (wide ? 1 : 1.25)
+            let ox = w / 2 - k * 600 / 2
+            let oy = h / 2 - k * 272 / 2
+            var scene = context
+            scene.translateBy(x: ox, y: oy)
+            scene.scaleBy(x: k, y: k)
+
+            // Sun
+            scene.fill(
+                Path(ellipseIn: CGRect(x: 40, y: 34, width: 96, height: 96)),
+                with: .color(palette.sceneSun.opacity(palette.isMeadow ? 0.82 : 1))
             )
 
-            var leaf = context
-            leaf.translateBy(x: w * 0.72, y: h * 0.3)
-            leaf.rotate(by: .degrees(-24))
-            leaf.fill(
-                Path(ellipseIn: CGRect(x: -w * 0.11, y: -h * 0.045, width: w * 0.22, height: h * 0.09)),
-                with: .color(palette.leafLight)
+            // Light leaf (top right)
+            leafPaths(
+                scene,
+                x: 505, y: 60, rotation: 22, scale: 0.46,
+                fill: palette.leafLight,
+                vein: palette.vein,
+                veinOpacity: palette.isMeadow ? 0.55 : 0.75,
+                strokeWidth: 6
             )
 
+            // Hills
             var hill2 = Path()
-            hill2.move(to: CGPoint(x: 0, y: h * 0.7))
-            hill2.addQuadCurve(to: CGPoint(x: w * 0.62, y: h * 0.76), control: CGPoint(x: w * 0.34, y: h * 0.5))
-            hill2.addQuadCurve(to: CGPoint(x: w, y: h * 0.72), control: CGPoint(x: w * 0.84, y: h * 0.92))
-            hill2.addLine(to: CGPoint(x: w, y: h))
-            hill2.addLine(to: CGPoint(x: 0, y: h))
+            hill2.move(to: CGPoint(x: 0, y: 184))
+            hill2.addCurve(
+                to: CGPoint(x: 360, y: 194),
+                control1: CGPoint(x: 120, y: 148),
+                control2: CGPoint(x: 240, y: 164)
+            )
+            hill2.addCurve(
+                to: CGPoint(x: 600, y: 184),
+                control1: CGPoint(x: 452, y: 216),
+                control2: CGPoint(x: 536, y: 208)
+            )
+            hill2.addLine(to: CGPoint(x: 600, y: 272))
+            hill2.addLine(to: CGPoint(x: 0, y: 272))
             hill2.closeSubpath()
-            context.fill(hill2, with: .color(palette.hill2))
+            scene.fill(hill2, with: .color(palette.hill2))
 
             var hill3 = Path()
-            hill3.move(to: CGPoint(x: 0, y: h * 0.84))
-            hill3.addQuadCurve(to: CGPoint(x: w * 0.72, y: h * 0.9), control: CGPoint(x: w * 0.4, y: h * 0.74))
-            hill3.addQuadCurve(to: CGPoint(x: w, y: h * 0.88), control: CGPoint(x: w * 0.9, y: h * 0.96))
-            hill3.addLine(to: CGPoint(x: w, y: h))
-            hill3.addLine(to: CGPoint(x: 0, y: h))
+            hill3.move(to: CGPoint(x: 0, y: 228))
+            hill3.addCurve(
+                to: CGPoint(x: 402, y: 242),
+                control1: CGPoint(x: 140, y: 200),
+                control2: CGPoint(x: 270, y: 218)
+            )
+            hill3.addCurve(
+                to: CGPoint(x: 600, y: 240),
+                control1: CGPoint(x: 490, y: 256),
+                control2: CGPoint(x: 552, y: 250)
+            )
+            hill3.addLine(to: CGPoint(x: 600, y: 272))
+            hill3.addLine(to: CGPoint(x: 0, y: 272))
             hill3.closeSubpath()
-            context.fill(hill3, with: .color(palette.hill3))
+            scene.fill(hill3, with: .color(palette.hill3))
 
+            // Accent stroke
             var arc = Path()
-            arc.move(to: CGPoint(x: w * 0.05, y: h * 0.9))
-            arc.addQuadCurve(to: CGPoint(x: w * 0.31, y: h * 0.86), control: CGPoint(x: w * 0.18, y: h * 0.8))
-            context.stroke(
+            arc.move(to: CGPoint(x: 32, y: 246))
+            arc.addCurve(
+                to: CGPoint(x: 170, y: 230),
+                control1: CGPoint(x: 78, y: 220),
+                control2: CGPoint(x: 124, y: 216)
+            )
+            scene.stroke(
                 arc,
+                with: .color(palette.sceneStroke),
+                style: StrokeStyle(lineWidth: 6, lineCap: .round)
+            )
+
+            // Deep leaf (bottom right)
+            leafPaths(
+                scene,
+                x: 512, y: 250, rotation: -16, scale: 0.44,
+                fill: palette.leafDeep,
+                vein: palette.deepVein,
+                veinOpacity: palette.isMeadow ? 0.85 : 0.35,
+                strokeWidth: 6
+            )
+
+            context.stroke(
+                Path(roundedRect: CGRect(x: 0.5, y: 0.5, width: max(0, w - 1), height: max(0, h - 1)), cornerRadius: min(20, min(w, h) / 2)),
+                with: .color(palette.border),
+                lineWidth: 1
+            )
+        }
+    }
+}
+
+struct TodaySceneView: View {
+    let palette: WidgetPalette
+    let wide: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(palette.ground))
+
+            let k = max(w / 390, h / 240)
+            let ox = wide ? w - 390 * k : 0
+            let oy = h - 240 * k
+            var scene = context
+            scene.translateBy(x: ox, y: oy)
+            scene.scaleBy(x: k, y: k)
+
+            // Sun
+            scene.fill(
+                Path(ellipseIn: CGRect(x: 324, y: -8, width: 80, height: 80)),
+                with: .color(palette.sun)
+            )
+
+            // Rays
+            var rays = Path()
+            rays.move(to: CGPoint(x: 318, y: 32))
+            rays.addLine(to: CGPoint(x: 306, y: 32))
+            rays.move(to: CGPoint(x: 324, y: 55))
+            rays.addLine(to: CGPoint(x: 314, y: 61))
+            rays.move(to: CGPoint(x: 341, y: 72))
+            rays.addLine(to: CGPoint(x: 335, y: 82))
+            rays.move(to: CGPoint(x: 364, y: 78))
+            rays.addLine(to: CGPoint(x: 364, y: 86))
+            scene.stroke(
+                rays,
+                with: .color(palette.sun),
+                style: StrokeStyle(lineWidth: 2, lineCap: .round)
+            )
+
+            leafPaths(
+                scene,
+                x: 315, y: 98, rotation: 18, scale: 0.4,
+                fill: palette.leafLight,
+                vein: palette.vein,
+                veinOpacity: 0.75,
+                strokeWidth: 3
+            )
+
+            // Berry
+            var berry = Path()
+            berry.move(to: CGPoint(x: 354, y: 168))
+            berry.addCurve(
+                to: CGPoint(x: 374, y: 232),
+                control1: CGPoint(x: 374, y: 190),
+                control2: CGPoint(x: 380, y: 212)
+            )
+            scene.stroke(
+                berry,
                 with: .color(palette.accent),
-                style: StrokeStyle(lineWidth: max(2, w * 0.014), lineCap: .round)
+                style: StrokeStyle(lineWidth: 6, lineCap: .round)
+            )
+
+            // Hills
+            var l1 = Path()
+            l1.move(to: CGPoint(x: 0, y: 176))
+            l1.addCurve(
+                to: CGPoint(x: 248, y: 196),
+                control1: CGPoint(x: 86, y: 150),
+                control2: CGPoint(x: 168, y: 166)
+            )
+            l1.addCurve(
+                to: CGPoint(x: 390, y: 214),
+                control1: CGPoint(x: 310, y: 220),
+                control2: CGPoint(x: 356, y: 224)
+            )
+            l1.addLine(to: CGPoint(x: 390, y: 240))
+            l1.addLine(to: CGPoint(x: 0, y: 240))
+            l1.closeSubpath()
+            scene.fill(l1, with: .color(palette.canvasL1))
+
+            var l2 = Path()
+            l2.move(to: CGPoint(x: 0, y: 202))
+            l2.addCurve(
+                to: CGPoint(x: 268, y: 218),
+                control1: CGPoint(x: 96, y: 178),
+                control2: CGPoint(x: 184, y: 194)
+            )
+            l2.addCurve(
+                to: CGPoint(x: 390, y: 228),
+                control1: CGPoint(x: 322, y: 232),
+                control2: CGPoint(x: 362, y: 234)
+            )
+            l2.addLine(to: CGPoint(x: 390, y: 240))
+            l2.addLine(to: CGPoint(x: 0, y: 240))
+            l2.closeSubpath()
+            scene.fill(l2, with: .color(palette.hill2))
+
+            var l3 = Path()
+            l3.move(to: CGPoint(x: 0, y: 224))
+            l3.addCurve(
+                to: CGPoint(x: 290, y: 232),
+                control1: CGPoint(x: 110, y: 206),
+                control2: CGPoint(x: 210, y: 216)
+            )
+            l3.addCurve(
+                to: CGPoint(x: 390, y: 236),
+                control1: CGPoint(x: 330, y: 238),
+                control2: CGPoint(x: 366, y: 238)
+            )
+            l3.addLine(to: CGPoint(x: 390, y: 240))
+            l3.addLine(to: CGPoint(x: 0, y: 240))
+            l3.closeSubpath()
+            scene.fill(l3, with: .color(palette.hill3))
+
+            context.stroke(
+                Path(roundedRect: CGRect(x: 0.5, y: 0.5, width: max(0, w - 1), height: max(0, h - 1)), cornerRadius: min(20, min(w, h) / 2)),
+                with: .color(palette.border),
+                lineWidth: 1
             )
         }
     }
@@ -401,7 +617,7 @@ struct TodayWidgetView: View {
             maxHeight: .infinity,
             alignment: compact ? .leading : .topLeading
         )
-        .containerBackground(for: .widget) { SceneView(palette: palette) }
+        .containerBackground(for: .widget) { TodaySceneView(palette: palette, wide: !compact) }
     }
 }
 
@@ -432,7 +648,7 @@ struct WaterWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: family == .systemSmall ? .topLeading : .center)
-        .containerBackground(for: .widget) { SceneView(palette: palette) }
+        .containerBackground(for: .widget) { SceneView(palette: palette, wide: family != .systemSmall) }
     }
 }
 
@@ -471,7 +687,7 @@ struct StreakWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: family == .systemSmall ? .topLeading : .center)
-        .containerBackground(for: .widget) { SceneView(palette: palette) }
+        .containerBackground(for: .widget) { SceneView(palette: palette, wide: family != .systemSmall) }
     }
 }
 
@@ -502,6 +718,6 @@ struct WeekWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: family == .systemSmall ? .topLeading : .center)
-        .containerBackground(for: .widget) { SceneView(palette: palette) }
+        .containerBackground(for: .widget) { SceneView(palette: palette, wide: family != .systemSmall) }
     }
 }
