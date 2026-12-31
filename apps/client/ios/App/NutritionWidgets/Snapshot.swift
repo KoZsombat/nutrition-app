@@ -269,6 +269,12 @@ struct WidgetPalette {
     var onCanvas: Color { Color(hex: isMeadow ? "#14251B" : "#F2F7F3") }
     var onCanvasMuted: Color { Color(hex: isMeadow ? "#35503F" : "#B5D0BE") }
     var sun: Color { Color(hex: isMeadow ? "#A96A12" : "#F0B44C") }
+    var border: Color { Color(hex: isMeadow ? "#D6D2C4" : "#282C2A") }
+    var canvasL1: Color { Color(hex: isMeadow ? "#D4F3DF" : "#113524") }
+    var leafDeep: Color { Color(hex: isMeadow ? "#43BD78" : "#0D2E1B") }
+    var vein: Color { Color(hex: isMeadow ? "#0C4F2D" : "#F6F4EC") }
+    var sceneStroke: Color { Color(hex: isMeadow ? "#FFCF5C" : "#D35D46") }
+    var deepVein: Color { Color(hex: isMeadow ? "#FBFAF5" : "#F6F4EC") }
 }
 
 extension Color {

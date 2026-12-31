@@ -94,6 +94,8 @@ VITE_API_URL=https://nutrition.zsombor.dev npm run android:apk
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Pushes to `main` that touch `apps/client/**` run `.github/workflows/android-release.yml`: it runs the client checks, builds the debug APK with `VITE_API_URL=https://nutrition.zsombor.dev`, and publishes a new GitHub release tagged `v<baseVersionName>.<run_number>` (for example `v1.1.3`) with the matching APK asset. The workflow passes that version to Gradle, so the release tag matches the APK's `versionName` and the in-app update banner detects later releases. Bump `baseVersionName` in `apps/client/android/app/build.gradle` when a new minor version is intended.
+
 The APK is a debug-signed sideload build, not a Play Store release. On the phone, open the downloaded APK and allow installation from that source. The Capacitor shell bundles the built web app locally so native plugins and the bridge script are always injected; `VITE_API_URL` points API calls at the deployed backend, whose CORS/auth config allows the Capacitor `https://localhost` origin with cross-site session cookies (third-party cookies are enabled in the WebView). On Android, Google sign-in opens in the system browser, the app polls a one-time request id, and receives its session cookie into the WebView. The WebView cookie store is flushed on pause, stop and destroy, so the session survives closing and reopening the app. Build needs JDK 17+, Android SDK platform 37 and build-tools 36. In the app, open Widgets and press **Add to Home Screen** on a tile to pin it through the launcher (Android 8+); alternatively long-press the home screen → Widgets → Nutrition App → drag a widget, then resize it for the wide layout.
 
 ### iOS status

@@ -25,6 +25,8 @@ const androidMainActivity = read(
   "../../../android/app/src/main/java/dev/kozsombat/nutrition/MainActivity.java",
 );
 const iosBridge = read("../../../ios/App/App/NutritionBridgeViewController.swift");
+const androidBuildGradle = read("../../../android/app/build.gradle");
+const iosProject = read("../../../ios/App/App.xcodeproj/project.pbxproj");
 
 function cssBlock(selector: string): string {
   const match = css.match(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\}`));
@@ -97,34 +99,37 @@ describe("native widget contract parity", () => {
     expect(swiftPair("sun")).toEqual([cssToken(meadow, "--sun"), cssToken(night, "--sun")]);
   });
 
-  it("matches the scene and widget tokens used by the native renderer", () => {
-    const pairs: [string, string][] = [
-      ["colorOnCanvas", "--on-canvas"],
-      ["colorOnCanvasMuted", "--on-canvas-muted"],
-      ["colorMain", "--main"],
-      ["colorOnMain", "--on-main"],
-      ["colorGround", "--canvas-ground"],
-      ["colorBorder", "--border"],
-      ["colorSceneSun", "--scene-sun"],
-      ["colorSun", "--sun"],
-      ["colorCanvasL1", "--canvas-l1"],
-      ["colorLeafLight", "--canvas-leaf-light"],
-      ["colorLeafDeep", "--canvas-leaf-deep"],
-      ["colorHill2", "--canvas-l2"],
-      ["colorHill3", "--canvas-l3"],
-      ["colorVein", "--canvas-vein"],
-      ["colorSceneStroke", "--scene-stroke"],
-      ["colorDeepVein", "--scene-deep-vein"],
-      ["colorToneDark", "--tone-dark"],
-      ["colorPaper", "--paper"],
-      ["colorPipInk", "--pip-ink"],
-      ["colorProtein", "--macro-protein"],
-      ["colorCarbs", "--macro-carbs"],
-      ["colorFat", "--macro-fat"],
-      ["colorWater", "--sky"],
+  it("matches the scene and widget tokens used by the native renderers", () => {
+    const pairs: [string, string, string][] = [
+      ["colorOnCanvas", "--on-canvas", "onCanvas"],
+      ["colorOnCanvasMuted", "--on-canvas-muted", "onCanvasMuted"],
+      ["colorMain", "--main", "main"],
+      ["colorOnMain", "--on-main", "onMain"],
+      ["colorAccent", "--accent", "accent"],
+      ["colorGround", "--canvas-ground", "ground"],
+      ["colorBorder", "--border", "border"],
+      ["colorSceneSun", "--scene-sun", "sceneSun"],
+      ["colorSun", "--sun", "sun"],
+      ["colorCanvasL1", "--canvas-l1", "canvasL1"],
+      ["colorLeafLight", "--canvas-leaf-light", "leafLight"],
+      ["colorLeafDeep", "--canvas-leaf-deep", "leafDeep"],
+      ["colorHill2", "--canvas-l2", "hill2"],
+      ["colorHill3", "--canvas-l3", "hill3"],
+      ["colorVein", "--canvas-vein", "vein"],
+      ["colorSceneStroke", "--scene-stroke", "sceneStroke"],
+      ["colorDeepVein", "--scene-deep-vein", "deepVein"],
+      ["colorToneDark", "--tone-dark", "toneDark"],
+      ["colorPaper", "--paper", "paper"],
+      ["colorPipInk", "--pip-ink", "pipInk"],
+      ["colorProtein", "--macro-protein", "protein"],
+      ["colorCarbs", "--macro-carbs", "carbs"],
+      ["colorFat", "--macro-fat", "fat"],
+      ["colorWater", "--sky", "water"],
     ];
-    for (const [method, token] of pairs) {
-      expect(javaPair(method), method).toEqual([cssToken(meadow, token), cssToken(night, token)]);
+    for (const [method, token, swiftProp] of pairs) {
+      const expected = [cssToken(meadow, token), cssToken(night, token)];
+      expect(javaPair(method), method).toEqual(expected);
+      expect(swiftPair(swiftProp), swiftProp).toEqual(expected);
     }
   });
 
@@ -185,5 +190,17 @@ describe("native widget contract parity", () => {
     expect(iosAppInfoPlugin).toContain("getInfo");
     expect(androidMainActivity).toContain("NativeAppInfoPlugin.class");
     expect(iosBridge).toContain("NativeAppInfoPlugin()");
+  });
+
+  it("keeps Android base and iOS project versions aligned", () => {
+    const baseName = androidBuildGradle.match(/def baseVersionName = "([^"]+)"/)?.[1];
+    const baseCode = androidBuildGradle.match(/def baseVersionCode = (\d+)/)?.[1];
+    expect(baseName).toBeTruthy();
+    expect(baseCode).toBeTruthy();
+    const iosNames = [...iosProject.matchAll(/MARKETING_VERSION = ([^;]+);/g)].map((m) => m[1]);
+    const iosCodes = [...iosProject.matchAll(/CURRENT_PROJECT_VERSION = ([^;]+);/g)].map((m) => m[1]);
+    expect(iosNames.length).toBeGreaterThan(0);
+    expect(new Set(iosNames)).toEqual(new Set([baseName]));
+    expect(new Set(iosCodes)).toEqual(new Set([baseCode]));
   });
 });
