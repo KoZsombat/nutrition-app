@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeWidgetsPlugin.class);
         registerPlugin(NativeAuthPlugin.class);
+        registerPlugin(NativeAppInfoPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);

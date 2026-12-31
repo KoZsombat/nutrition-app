@@ -30,7 +30,8 @@ export default function GoogleButton() {
     setError(null);
     setLoading(true);
     try {
-      if ((await nativeWidgetPlatform()) === "android") {
+      const platform = await nativeWidgetPlatform();
+      if (platform === "android" || platform === "ios") {
         await nativeGoogleSignIn();
         return;
       }

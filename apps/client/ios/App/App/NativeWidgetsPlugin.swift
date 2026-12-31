@@ -8,6 +8,7 @@ public class NativeWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "NativeWidgets"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearSnapshot", returnType: CAPPluginReturnPromise)
     ]
 
@@ -18,6 +19,15 @@ public class NativeWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let defaults = UserDefaults(suiteName: WidgetSnapshot.suiteName)
         defaults?.set(snapshot, forKey: WidgetSnapshot.storageKey)
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
+    }
+
+    @objc func setTheme(_ call: CAPPluginCall) {
+        let theme = call.getString("theme", WidgetSnapshot.THEME_NIGHT) == WidgetSnapshot.THEME_MEADOW
+            ? WidgetSnapshot.THEME_MEADOW
+            : WidgetSnapshot.THEME_NIGHT
+        UserDefaults(suiteName: WidgetSnapshot.suiteName)?.set(theme, forKey: WidgetSnapshot.themeKey)
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }

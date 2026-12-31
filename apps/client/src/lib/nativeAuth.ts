@@ -8,6 +8,35 @@ const POLL_INTERVAL_MS = 1200;
 
 type PendingRequest = { id: string; startedAt: number };
 
+type NativeAuthPlugin = {
+  openExternal(options: { url: string }): Promise<void>;
+};
+
+type NativeAuthHandle = { plugin: NativeAuthPlugin };
+
+let nativeAuthPluginPromise: Promise<NativeAuthHandle> | null = null;
+
+function getNativeAuth(): Promise<NativeAuthHandle> {
+  if (!nativeAuthPluginPromise) {
+    // Platform-specific module: @capacitor/core only exists in the native shell;
+    // the browser/PWA bundle must not download or execute it.
+    nativeAuthPluginPromise = import("@capacitor/core").then(({ registerPlugin }) => ({
+      plugin: registerPlugin<NativeAuthPlugin>("NativeAuth"),
+    }));
+  }
+  return nativeAuthPluginPromise;
+}
+
+async function openExternal(url: string): Promise<boolean> {
+  try {
+    const { plugin } = await getNativeAuth();
+    await plugin.openExternal({ url });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function makeRequestId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -73,7 +102,8 @@ async function finishSignIn(): Promise<void> {
 // finished while the app was closed.
 export async function initNativeAuth(): Promise<void> {
   if (typeof window === "undefined") return;
-  if ((await nativeWidgetPlatform()) !== "android") return;
+  const platform = await nativeWidgetPlatform();
+  if (platform !== "android" && platform !== "ios") return;
   const pending = readPending();
   if (!pending) return;
   if (Date.now() - pending.startedAt > SIGN_IN_TIMEOUT_MS) {
@@ -87,21 +117,25 @@ export async function initNativeAuth(): Promise<void> {
   }
 }
 
-// Opens the browser OAuth start page via an http:// URL so Capacitor launches
-// the system browser instead of loading it in the app WebView, then polls
-// until the browser writes the session into this WebView.
+// Opens the browser OAuth start page through the native bridge so both shells
+// hand off to the system browser, then polls until the browser writes the
+// session into this WebView.
 export async function nativeGoogleSignIn(): Promise<void> {
-  if ((await nativeWidgetPlatform()) !== "android") {
-    throw new Error("Native Google sign-in is only available in the Android app.");
+  const platform = await nativeWidgetPlatform();
+  if (platform !== "android" && platform !== "ios") {
+    throw new Error("Native Google sign-in is only available in the Android and iOS apps.");
   }
   const id = makeRequestId();
   const startedAt = Date.now();
   savePending(id);
 
-  const startUrl = `${API_URL.replace(/^https:/, "http:")}/api/mobile-auth/start?request=${encodeURIComponent(id)}`;
-  // Capacitor opens external origins in the system browser and leaves this
-  // page loaded behind it, so polling below stays alive.
-  window.location.href = startUrl;
+  const startUrl = `${API_URL}/api/mobile-auth/start?request=${encodeURIComponent(id)}`;
+  const opened = await openExternal(startUrl);
+  if (!opened) {
+    // Fallback for shells without the NativeAuth bridge: Capacitor treats
+    // external origins as system-browser links and keeps this page alive.
+    window.location.href = startUrl.replace(/^https:/, "http:");
+  }
 
   const done = await waitForSignIn(id, startedAt);
   if (!done) {
