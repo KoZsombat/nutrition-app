@@ -76,34 +76,93 @@ struct MacroBarsView: View {
 
     private var rows: [(label: String, value: Double, goal: Double, color: Color)] {
         [
-            ("P", snapshot.protein, snapshot.proteinGoal, palette.protein),
-            ("C", snapshot.carbs, snapshot.carbsGoal, palette.carbs),
-            ("F", snapshot.fat, snapshot.fatGoal, palette.fat),
+            ("Protein", snapshot.protein, snapshot.proteinGoal, palette.protein),
+            ("Carbs", snapshot.carbs, snapshot.carbsGoal, palette.carbs),
+            ("Fat", snapshot.fat, snapshot.fatGoal, palette.fat),
         ]
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, _ in
-                let row = rows[index]
-                HStack(spacing: 4) {
+        HStack(alignment: .top, spacing: compact ? 6 : 12) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                let valueText = "\(Int(row.value.rounded()))"
+                let goalText = row.goal > 0 ? "\(Int(row.goal.rounded()))" : "—"
+                VStack(alignment: .leading, spacing: compact ? 2 : 3) {
                     Text(row.label)
-                        .font(.system(size: compact ? 9 : 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(palette.muted)
-                        .frame(width: compact ? 10 : 12, alignment: .leading)
+                        .font(.system(size: compact ? 9 : 12))
+                        .foregroundStyle(palette.onCanvasMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+                    (Text(valueText).fontWeight(.semibold) + Text("/\(goalText) g").fontWeight(.medium))
+                        .font(.system(size: compact ? 8 : 12, design: .monospaced))
+                        .foregroundStyle(palette.onCanvas)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
                     GeometryReader { geometry in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(palette.text.opacity(0.18))
+                            Capsule().fill(palette.onCanvas.opacity(0.18))
                             Capsule()
                                 .fill(row.color)
                                 .frame(width: geometry.size.width * ratio(row.value, row.goal))
                         }
                     }
-                    .frame(height: 4)
+                    .frame(height: compact ? 3 : 4)
                 }
-                .frame(height: compact ? 11 : 13)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+struct CalorieRingView: View {
+    let percent: Int
+    let palette: WidgetPalette
+    let compact: Bool
+
+    var body: some View {
+        let size: CGFloat = compact ? 44 : 84
+        let lineWidth: CGFloat = compact ? 4 : 7
+        let clamped = CGFloat(max(0, min(100, percent))) / 100
+        ZStack {
+            Circle()
+                .stroke(palette.onCanvas.opacity(0.18), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            if percent > 0 {
+                Circle()
+                    .trim(from: 0, to: clamped)
+                    .stroke(
+                        percent > 100 ? palette.sun : palette.main,
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+            }
+            Text("\(percent)%")
+                .font(.system(size: compact ? 10 : 16, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.onCanvas)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct TodayChipView: View {
+    let over: Bool
+    let palette: WidgetPalette
+    let compact: Bool
+
+    var body: some View {
+        let color = over ? palette.sun : palette.main
+        HStack(spacing: compact ? 3 : 4) {
+            Image(systemName: over ? "exclamationmark" : "checkmark")
+                .font(.system(size: compact ? 8 : 11, weight: .semibold))
+            Text(over ? "Over goal" : "On track")
+                .font(.system(size: compact ? 9 : 12, weight: .semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, compact ? 6 : 8)
+        .padding(.vertical, compact ? 2 : 3)
+        .background(color.opacity(0.16), in: Capsule())
     }
 }
 
@@ -117,8 +176,8 @@ struct WaterPipsView: View {
         let filled = max(0, Int((snapshot.water / 0.25).rounded()))
         HStack(alignment: .bottom, spacing: compact ? 3 : 4) {
             ForEach(0..<goalBottles, id: \.self) { index in
-                Capsule()
-                    .fill(index < filled ? palette.water : palette.text.opacity(0.22))
+                        Capsule()
+                            .fill(index < filled ? palette.water : palette.onCanvas.opacity(0.22))
                     .frame(width: compact ? 5 : 7, height: compact ? 12 : 16)
             }
         }
@@ -141,22 +200,22 @@ struct WeekDotsView: View {
                 ZStack {
                     if done {
                         Circle().fill(palette.main)
-                    } else if rest {
-                        Circle().fill(palette.muted.opacity(0.55))
+                    } else if rest || day.status == "future" {
+                        Circle().stroke(palette.onCanvas.opacity(0.2), lineWidth: 1.5)
+                    } else if draft {
+                        Circle().stroke(
+                            palette.onCanvas,
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 2])
+                        )
                     } else {
                         Circle().stroke(
-                            draft ? palette.main : palette.text.opacity(missed ? 0.4 : 0.18),
-                            lineWidth: draft ? 2 : 1.5
+                            palette.onCanvas.opacity(missed ? 0.34 : 0.2),
+                            lineWidth: 1.5
                         )
                     }
                     Text(day.letter)
                         .font(.system(size: compact ? 8 : 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(
-                            done ? palette.onMain :
-                                (draft ? palette.main :
-                                    (missed ? palette.text.opacity(0.7) :
-                                        (rest ? palette.text : palette.text.opacity(0.5))))
-                        )
+                        .foregroundStyle(done ? palette.onMain : palette.onCanvas)
                 }
                 .frame(width: compact ? 14 : 18, height: compact ? 14 : 18)
             }
@@ -258,15 +317,15 @@ private struct TextBlock: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                .foregroundStyle(palette.muted)
+                .foregroundStyle(palette.onCanvasMuted)
             Text(value)
                 .font(.system(size: compact ? 22 : 26, weight: .bold, design: .monospaced))
-                .foregroundStyle(palette.text)
+                .foregroundStyle(palette.onCanvas)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
             Text(subtitle)
                 .font(.system(size: compact ? 11 : 12))
-                .foregroundStyle(palette.muted)
+                .foregroundStyle(palette.onCanvasMuted)
                 .lineLimit(compact ? 1 : 2)
                 .minimumScaleFactor(0.8)
         }
@@ -282,27 +341,66 @@ struct TodayWidgetView: View {
 
     var body: some View {
         let palette = WidgetPalette(theme: snapshot.theme)
-        let value = formatInt(snapshot.kcal) + " kcal"
-        let subtitle = snapshot.kcalGoal > 0 ? "of " + formatInt(snapshot.kcalGoal) + " kcal goal" : "No daily goal set"
+        let compact = family == .systemSmall
         Group {
-            if family == .systemSmall {
-                VStack(alignment: .leading, spacing: 0) {
-                    TextBlock(label: "Today", value: value, subtitle: subtitle, palette: palette, compact: true)
-                    MacroBarsView(snapshot: snapshot, palette: palette, compact: true)
-                        .padding(.top, 8)
-                    Spacer(minLength: 0)
+            if snapshot.placeholder {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("—")
+                        .font(.system(size: compact ? 20 : 32, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(palette.onCanvas)
+                    Text("Open Nutrition App to sync")
+                        .font(.system(size: compact ? 10 : 12))
+                        .foregroundStyle(palette.onCanvasMuted)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                 }
-                .padding(12)
+                .padding(compact ? 12 : 16)
             } else {
-                HStack(alignment: .center, spacing: 12) {
-                    TextBlock(label: "Today", value: value, subtitle: subtitle, palette: palette, compact: false)
-                    MacroBarsView(snapshot: snapshot, palette: palette, compact: false)
-                        .frame(maxWidth: .infinity)
+                let percent = snapshot.kcalGoal > 0
+                    ? Int((Double(snapshot.kcal) * 100.0 / Double(snapshot.kcalGoal)).rounded())
+                    : 0
+                let over = percent > 100
+                let goalText = snapshot.kcalGoal > 0
+                    ? "of " + formatInt(snapshot.kcalGoal) + " kcal goal"
+                    : "No daily goal set"
+                VStack(alignment: .leading, spacing: compact ? 8 : 10) {
+                    HStack(alignment: .center, spacing: compact ? 8 : 12) {
+                        CalorieRingView(percent: percent, palette: palette, compact: compact)
+                        VStack(alignment: .leading, spacing: compact ? 1 : 3) {
+                            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                                Text(formatInt(snapshot.kcal))
+                                    .font(.system(size: compact ? 20 : 32, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(palette.onCanvas)
+                                Text(" kcal")
+                                    .font(.system(size: compact ? 10 : 12, weight: .medium))
+                                    .foregroundStyle(palette.onCanvasMuted)
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            Text(goalText)
+                                .font(.system(size: compact ? 10 : 12))
+                                .foregroundStyle(palette.onCanvasMuted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            if snapshot.kcalGoal > 0 {
+                                TodayChipView(over: over, palette: palette, compact: compact)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    if !compact {
+                        Spacer(minLength: 10)
+                    }
+                    MacroBarsView(snapshot: snapshot, palette: palette, compact: compact)
                 }
-                .padding(16)
+                .padding(compact ? 12 : 16)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: family == .systemSmall ? .topLeading : .center)
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: compact ? .leading : .topLeading
+        )
         .containerBackground(for: .widget) { SceneView(palette: palette) }
     }
 }
@@ -315,8 +413,8 @@ struct WaterWidgetView: View {
 
     var body: some View {
         let palette = WidgetPalette(theme: snapshot.theme)
-        let value = String(format: "%.2f L", snapshot.water)
-        let subtitle = String(format: "of %.2f L goal", snapshot.waterGoal)
+        let value = snapshot.placeholder ? "—" : String(format: "%.2f L", snapshot.water)
+        let subtitle = snapshot.placeholder ? "Open Nutrition App to sync" : String(format: "of %.2f L goal", snapshot.waterGoal)
         Group {
             if family == .systemSmall {
                 VStack(alignment: .leading, spacing: 0) {
@@ -346,9 +444,13 @@ struct StreakWidgetView: View {
 
     var body: some View {
         let palette = WidgetPalette(theme: snapshot.theme)
-        let value = "\(snapshot.streak) \(snapshot.streak == 1 ? "day" : "days")"
+        let value = snapshot.placeholder
+            ? "—"
+            : "\(snapshot.streak) \(snapshot.streak == 1 ? "day" : "days")"
         let week = "\(snapshot.weekLogged) of \(snapshot.weekGoal) days this week"
-        let subtitle = snapshot.resting ? week + " · rest day" : week
+        let subtitle = snapshot.placeholder
+            ? "Open Nutrition App to sync"
+            : (snapshot.resting ? week + " · rest day" : week)
         Group {
             if family == .systemSmall {
                 VStack(alignment: .leading, spacing: 0) {
@@ -381,18 +483,19 @@ struct WeekWidgetView: View {
 
     var body: some View {
         let palette = WidgetPalette(theme: snapshot.theme)
-        let value = "\(snapshot.weekLogged) of \(snapshot.weekGoal)"
+        let value = snapshot.placeholder ? "—" : "\(snapshot.weekLogged) of \(snapshot.weekGoal)"
+        let subtitle = snapshot.placeholder ? "Open Nutrition App to sync" : "days logged this week"
         Group {
             if family == .systemSmall {
                 VStack(alignment: .leading, spacing: 0) {
-                    TextBlock(label: "This week", value: value, subtitle: "days logged this week", palette: palette, compact: true)
+                    TextBlock(label: "This week", value: value, subtitle: subtitle, palette: palette, compact: true)
                     Spacer(minLength: 4)
                     WeekDotsView(snapshot: snapshot, palette: palette, compact: true)
                 }
                 .padding(12)
             } else {
                 HStack(alignment: .center, spacing: 12) {
-                    TextBlock(label: "This week", value: value, subtitle: "days logged this week", palette: palette, compact: false)
+                    TextBlock(label: "This week", value: value, subtitle: subtitle, palette: palette, compact: false)
                     WeekDotsView(snapshot: snapshot, palette: palette, compact: false)
                 }
                 .padding(16)

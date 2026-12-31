@@ -1072,6 +1072,22 @@ option {
   color: var(--main);
 }
 
+.offline-banner--update {
+  background: var(--main-subtle);
+  border-bottom-color: color-mix(in srgb, var(--main) 30%, var(--border));
+}
+
+.offline-banner--update .banner-inner > svg {
+  color: var(--main);
+  flex: none;
+}
+
+a.banner-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .banner-text {
   flex: 1;
   min-width: 0;

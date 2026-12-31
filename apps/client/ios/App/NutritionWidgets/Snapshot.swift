@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import os
 
 struct WidgetDay: Decodable {
@@ -38,10 +39,14 @@ struct WidgetSnapshot: Decodable {
     var dayKey: String = ""
     var restDays: [String] = []
     var savedDays: [String] = []
+    var placeholder: Bool = false
 
     private static let logger = Logger(subsystem: "dev.kozsombat.nutrition", category: "widgets")
     static let suiteName = "group.dev.kozsombat.nutrition"
     static let storageKey = "snapshot"
+    static let themeKey = "theme"
+    static let THEME_NIGHT = "night"
+    static let THEME_MEADOW = "meadow"
     static let defaultLetters = ["M", "T", "W", "T", "F", "S", "S"]
     static let defaultDays: [WidgetDay] = defaultLetters.map { WidgetDay(letter: $0, status: "future") }
 
@@ -51,7 +56,9 @@ struct WidgetSnapshot: Decodable {
         return cal
     }
 
-    init() {}
+    init() {
+        placeholder = true
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -195,21 +202,42 @@ struct WidgetSnapshot: Decodable {
         return count
     }
 
+    private static func normalizedTheme(_ theme: String?) -> String? {
+        guard let theme = theme, theme == THEME_NIGHT || theme == THEME_MEADOW else { return nil }
+        return theme
+    }
+
+    private static func systemTheme() -> String {
+        UITraitCollection.current.userInterfaceStyle == .dark ? THEME_NIGHT : THEME_MEADOW
+    }
+
     static func load() -> WidgetSnapshot {
-        guard let defaults = UserDefaults(suiteName: suiteName),
-              let raw = defaults.string(forKey: storageKey)
-        else {
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
             return WidgetSnapshot()
+        }
+        let storedTheme = normalizedTheme(defaults.string(forKey: themeKey))
+        guard let raw = defaults.string(forKey: storageKey) else {
+            var empty = WidgetSnapshot()
+            empty.theme = storedTheme ?? systemTheme()
+            return empty
         }
         guard let data = raw.data(using: .utf8) else {
             logger.error("Widget snapshot is not valid UTF-8; using defaults")
-            return WidgetSnapshot()
+            var fallback = WidgetSnapshot()
+            fallback.theme = storedTheme ?? systemTheme()
+            return fallback
         }
         do {
-            return try JSONDecoder().decode(WidgetSnapshot.self, from: data).resolved()
+            var snapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: data).resolved()
+            if let storedTheme = storedTheme {
+                snapshot.theme = storedTheme
+            }
+            return snapshot
         } catch {
             logger.error("Widget snapshot failed to decode: \(String(describing: error), privacy: .public)")
-            return WidgetSnapshot()
+            var fallback = WidgetSnapshot()
+            fallback.theme = storedTheme ?? systemTheme()
+            return fallback
         }
     }
 }
@@ -238,6 +266,9 @@ struct WidgetPalette {
     var toneDark: Color { Color(hex: isMeadow ? "#0C4F2D" : "#0C3F23") }
     var paper: Color { Color(hex: isMeadow ? "#FBFAF5" : "#F6F4EC") }
     var pipInk: Color { Color(hex: isMeadow ? "#14251B" : "#10251A") }
+    var onCanvas: Color { Color(hex: isMeadow ? "#14251B" : "#F2F7F3") }
+    var onCanvasMuted: Color { Color(hex: isMeadow ? "#35503F" : "#B5D0BE") }
+    var sun: Color { Color(hex: isMeadow ? "#A96A12" : "#F0B44C") }
 }
 
 extension Color {

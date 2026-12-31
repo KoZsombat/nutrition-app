@@ -78,11 +78,13 @@ Client checks: `cd apps/client && npm run lint && npm test && npm run build` (Vi
 
 The native shell lives in `apps/client/android` (Capacitor 9, app id `dev.kozsombat.nutrition`). It bundles the built web app and adds four Android home-screen widgets rendered by `NativeWidgetsPlugin` and `WidgetRenderer`: Today, Water, Streak and This week, each resizable between the 2×2 and 4×2 layout, in Night or Meadow colours. Each widget is drawn as one full-bleed bitmap in `WidgetRenderer` with the bundled Inter and JetBrains Mono fonts, so launcher typography and spacing match the in-app previews instead of falling back to system fonts. The web app pushes a snapshot (`lib/widgetSnapshot.ts` → `lib/nativeWidgets.ts`) whenever Today data changes; the plugin stores it and refreshes pinned widgets. Providers re-render from the saved snapshot every 30 minutes while the app is closed. When the local date rolls over, widgets reset Today and water, and recompute the week, rest day and streak from the saved day keys; tapping a widget opens the app.
 
+The Android and iOS shells show an in-app update banner when the installed app version is behind the latest GitHub release tag. `NativeAppInfo` exposes the shell version (`versionName` on Android, `CFBundleShortVersionString` on iOS) to `checkForAppUpdate`, which compares it with the latest release from the GitHub API and links to the release page. Release tags should therefore match the app version, e.g. tag `v1.1` for version `1.1`.
+
 ### Installing on Android
 
 On Android, the in-app **Add to Home Screen** button asks the launcher to pin a widget. Some launchers (notably Samsung One UI) ignore that request without showing a prompt; when that happens, the app shows the manual path: long-press the Home Screen → Widgets → Nutrition App. The same four widgets also appear in the system widget picker with previews matching the in-app tiles.
 
-Download the debug APK from the [v1 Android release](https://github.com/KoZsombat/nutrition-app/releases/tag/v1), or build it yourself:
+Download the debug APK from the [v1.1 Android release](https://github.com/KoZsombat/nutrition-app/releases/tag/v1.1), or build it yourself:
 
 ```sh
 cd apps/client
@@ -97,6 +99,8 @@ The APK is a debug-signed sideload build, not a Play Store release. On the phone
 ### iOS status
 
 The iOS app is scaffolded (`ios/App`): a Capacitor app (`dev.kozsombat.nutrition`, iOS 17+) plus a `NutritionWidgets` WidgetKit extension (iOS 17+) wired to the same four widgets and the same App Group / JSON snapshot contract as Android, including the day keys used for date rollover and rest-day rendering. The extension and Capacitor plugin sources pass syntax checks, but the Xcode project has not been compiled or run on a simulator here (no Xcode iOS SDK on this machine), and it is not included as a downloadable release: iOS builds must be signed, so installing on a phone requires Xcode with a signing team (and TestFlight/App Store distribution needs an Apple Developer Program membership). `npm run ios:sync` updates web assets; open `apps/client/ios/App/App.xcodeproj` in Xcode, set the signing team for both targets (the App Group `group.dev.kozsombat.nutrition` must exist in the team's account), build to the phone, and add a widget from the iOS home-screen widget gallery. The app's Widgets page shows the gallery steps on iOS.
+
+The iOS shell has everything the Android shell has apart from one-tap widget pinning (iOS has no programmatic pin API, so the Widgets page shows gallery steps): all four WidgetKit widgets share the same snapshot contract, theme sync, App Group storage, Google sign-in via the system browser and NativeAuth/NativeAppInfo bridges, and the update banner. It is not published as a downloadable release because iOS builds must be signed.
 
 ## Under the hood
 

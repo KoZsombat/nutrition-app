@@ -7,6 +7,24 @@ const javaSource = read(
   "../../../android/app/src/main/java/dev/kozsombat/nutrition/widgets/WidgetSnapshot.java",
 );
 const swiftSource = read("../../../ios/App/NutritionWidgets/Snapshot.swift");
+const widgetStoreSource = read(
+  "../../../android/app/src/main/java/dev/kozsombat/nutrition/widgets/WidgetStore.java",
+);
+const iosWidgetsPlugin = read("../../../ios/App/App/NativeWidgetsPlugin.swift");
+const androidAuthPlugin = read(
+  "../../../android/app/src/main/java/dev/kozsombat/nutrition/NativeAuthPlugin.java",
+);
+const iosAuthPlugin = read("../../../ios/App/App/NativeAuthPlugin.swift");
+const iosAppInfoPlugin = read("../../../ios/App/App/NativeAppInfoPlugin.swift");
+const androidAppInfoPlugin = read(
+  "../../../android/app/src/main/java/dev/kozsombat/nutrition/NativeAppInfoPlugin.java",
+);
+const androidManifest = read("../../../android/app/src/main/AndroidManifest.xml");
+const iosInfoPlist = read("../../../ios/App/App/Info.plist");
+const androidMainActivity = read(
+  "../../../android/app/src/main/java/dev/kozsombat/nutrition/MainActivity.java",
+);
+const iosBridge = read("../../../ios/App/App/NutritionBridgeViewController.swift");
 
 function cssBlock(selector: string): string {
   const match = css.match(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\}`));
@@ -68,6 +86,15 @@ describe("native widget contract parity", () => {
       cssToken(meadow, "--text-muted"),
       cssToken(night, "--text-muted"),
     ]);
+    expect(swiftPair("onCanvas")).toEqual([
+      cssToken(meadow, "--on-canvas"),
+      cssToken(night, "--on-canvas"),
+    ]);
+    expect(swiftPair("onCanvasMuted")).toEqual([
+      cssToken(meadow, "--on-canvas-muted"),
+      cssToken(night, "--on-canvas-muted"),
+    ]);
+    expect(swiftPair("sun")).toEqual([cssToken(meadow, "--sun"), cssToken(night, "--sun")]);
   });
 
   it("matches the scene and widget tokens used by the native renderer", () => {
@@ -140,5 +167,23 @@ describe("native widget contract parity", () => {
       expect(javaSource).toContain(`"${dayField}"`);
       expect(swiftSource).toContain(`let ${dayField}:`);
     }
+  });
+
+  it("exposes the same widget theme bridge on Android and iOS", () => {
+    expect(widgetStoreSource).toContain("KEY_THEME");
+    expect(swiftSource).toContain("themeKey");
+    expect(iosWidgetsPlugin).toContain("setTheme");
+    expect(iosWidgetsPlugin).toContain("WidgetSnapshot.themeKey");
+  });
+
+  it("keeps native auth, app info and deep-link parity", () => {
+    expect(androidAuthPlugin).toContain("openExternal");
+    expect(iosAuthPlugin).toContain("openExternal");
+    expect(androidManifest).toContain('android:scheme="dev.kozsombat.nutrition"');
+    expect(iosInfoPlist).toContain("<string>dev.kozsombat.nutrition</string>");
+    expect(androidAppInfoPlugin).toContain("getInfo");
+    expect(iosAppInfoPlugin).toContain("getInfo");
+    expect(androidMainActivity).toContain("NativeAppInfoPlugin.class");
+    expect(iosBridge).toContain("NativeAppInfoPlugin()");
   });
 });

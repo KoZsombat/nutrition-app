@@ -6,6 +6,7 @@ import Header from "./Header";
 import Navbar from "./Navbar";
 import OfflineBanner from "./OfflineBanner";
 import ThemeToggle from "./ThemeToggle";
+import UpdateBanner from "./UpdateBanner";
 import { useSyncOnReconnect } from "../hooks/useOnline";
 import { useUserId } from "../hooks/useUserId";
 import { isOnline } from "../lib/offline";
@@ -94,6 +95,7 @@ export default function Layout() {
 
       <div className="app-wrap">
         <Header onOpenSettings={() => navigate("/settings")} />
+        <UpdateBanner />
         <OfflineBanner userId={userId} />
         <main id="app-main" className="app-content">
           <Outlet />
